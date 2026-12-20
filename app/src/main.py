@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.config import settings
 from src.database import check_db_connection, get_db, init_db
-from src.metrics import PrometheusMiddleware, metrics_response
+from src.metrics import AUTO_INCIDENTS_TOTAL, PrometheusMiddleware, metrics_response
 from src.models import IncidentItem
 from src.platform_status import collect_platform_status, collect_sre_telemetry
 
@@ -50,6 +50,20 @@ class IncidentOut(BaseModel):
     severity: str
     status: str
     created_at: datetime
+
+
+class AlertmanagerAlert(BaseModel):
+    status: str = "firing"
+    labels: dict[str, str] = Field(default_factory=dict)
+    annotations: dict[str, str] = Field(default_factory=dict)
+
+
+class AlertmanagerWebhook(BaseModel):
+    status: str = "firing"
+    alerts: list[AlertmanagerAlert] = Field(default_factory=list)
+
+
+IGNORED_ALERTS = {"Watchdog", "InfoInhibitor"}
 
 
 async def maybe_inject_fault() -> None:
@@ -143,3 +157,46 @@ async def delete_item(item_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
     db.delete(item)
     db.commit()
+
+
+@app.post("/api/alerts/webhook")
+def alertmanager_webhook(payload: AlertmanagerWebhook, db: Session = Depends(get_db)):
+    created = 0
+    resolved = 0
+    ignored = 0
+
+    for alert in payload.alerts:
+        alertname = alert.labels.get("alertname", "").strip()
+        if not alertname or alertname in IGNORED_ALERTS:
+            ignored += 1
+            continue
+
+        prefix = f"[AUTO] {alertname}:"
+        summary = (
+            alert.annotations.get("summary")
+            or alert.annotations.get("description")
+            or "Automated alert from Prometheus Alertmanager"
+        )
+        raw_sev = alert.labels.get("severity", "warning").lower()
+        severity = raw_sev if raw_sev in {"info", "warning", "critical"} else "warning"
+
+        existing_open = (
+            db.query(IncidentItem)
+            .filter(IncidentItem.status == "open", IncidentItem.title.like(f"{prefix}%"))
+            .all()
+        )
+
+        if alert.status == "firing":
+            if not existing_open:
+                title = f"{prefix} {summary}"[:200]
+                db.add(IncidentItem(title=title, severity=severity, status="open"))
+                AUTO_INCIDENTS_TOTAL.labels(action="created").inc()
+                created += 1
+        elif alert.status == "resolved":
+            for item in existing_open:
+                item.status = "resolved"
+                AUTO_INCIDENTS_TOTAL.labels(action="resolved").inc()
+                resolved += 1
+
+    db.commit()
+    return {"created": created, "resolved": resolved, "ignored": ignored}

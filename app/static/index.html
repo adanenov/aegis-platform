@@ -511,6 +511,16 @@
     .sev-tag.info { background: var(--accent-soft); color: var(--accent); }
     .sev-tag.warning { background: var(--warn-soft); color: var(--warn); }
     .sev-tag.critical { background: var(--err-soft); color: var(--err); }
+    .auto-tag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(129, 140, 248, 0.16);
+      color: #a5b4fc;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+    }
     .incident-title { font-weight: 500; font-size: 0.94rem; }
     .incident-title.resolved { text-decoration: line-through; color: var(--muted); }
     .incident-time { font-size: 0.76rem; color: var(--muted); }
@@ -915,11 +925,12 @@
     <section id="view-tracker" class="hidden">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Трекер инцидентов и задач</h1>
-          <p class="page-desc">Рабочий бизнес-сервис платформы с хранением данных в PostgreSQL и балансировкой по подам.</p>
+          <h1 class="page-title">Incident Management &amp; Трекер задач</h1>
+          <p class="page-desc">Автоматическая регистрация и закрытие инцидентов по вебхукам Prometheus Alertmanager + учёт SRE-задач в PostgreSQL.</p>
         </div>
         <div class="header-actions">
-          <button class="btn btn-secondary" onclick="loadItems()">Обновить список</button>
+          <button class="btn btn-secondary" onclick="simulateAlertWebhook()">Тест Alertmanager Webhook</button>
+          <button class="btn btn-primary" onclick="loadItems()">Обновить список</button>
         </div>
       </div>
 
@@ -1344,11 +1355,15 @@
         return;
       }
 
-      list.innerHTML = filtered.map((item) => `
+      list.innerHTML = filtered.map((item) => {
+        const isAuto = item.title.startsWith("[AUTO] ");
+        const cleanTitle = isAuto ? item.title.slice(7) : item.title;
+        return `
         <div class="incident-row">
           <div class="incident-main">
+            ${isAuto ? '<span class="auto-tag">AUTO · ALERTMANAGER</span>' : ''}
             <span class="sev-tag ${item.severity}">${item.severity}</span>
-            <span class="incident-title ${item.status === 'resolved' ? 'resolved' : ''}">${escapeHtml(item.title)}</span>
+            <span class="incident-title ${item.status === 'resolved' ? 'resolved' : ''}">${escapeHtml(cleanTitle)}</span>
             <span class="incident-time">#${item.id}</span>
           </div>
           <div class="row-actions">
@@ -1358,13 +1373,41 @@
             <button class="btn btn-ghost btn-danger" onclick="deleteItem(${item.id})">Удалить</button>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
+    }
+
+    async function simulateAlertWebhook() {
+      const hasOpenSim = allItems.some(
+        (i) => i.status === "open" && i.title.startsWith("[AUTO] AegisHighErrorRate:")
+      );
+      const nextStatus = hasOpenSim ? "resolved" : "firing";
+      const res = await fetch("/api/alerts/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: nextStatus,
+          alerts: [{
+            status: nextStatus,
+            labels: { alertname: "AegisHighErrorRate", severity: "critical" },
+            annotations: { summary: "HTTP 5xx error rate exceeded 5% threshold" }
+          }]
+        })
+      });
+      if (res.ok) {
+        showToast(
+          nextStatus === "firing"
+            ? "Alertmanager [firing]: инцидент создан автоматически"
+            : "Alertmanager [resolved]: инцидент автоматически закрыт"
+        );
+        loadItems();
+      }
     }
 
     async function loadItems() {

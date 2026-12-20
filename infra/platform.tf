@@ -128,6 +128,42 @@ resource "helm_release" "kube_prometheus_stack" {
       }
 
       alertmanager = {
+        config = {
+          global = {
+            resolve_timeout = "2m"
+          }
+          route = {
+            group_by        = ["alertname", "severity"]
+            group_wait      = "10s"
+            group_interval  = "30s"
+            repeat_interval = "1h"
+            receiver        = "aegis-webhook"
+            routes = [
+              {
+                matchers = ["alertname = \"Watchdog\""]
+                receiver = "null"
+              },
+              {
+                matchers = ["alertname = \"InfoInhibitor\""]
+                receiver = "null"
+              }
+            ]
+          }
+          receivers = [
+            {
+              name = "null"
+            },
+            {
+              name = "aegis-webhook"
+              webhook_configs = [
+                {
+                  url           = "http://aegis-app.app.svc.cluster.local/api/alerts/webhook"
+                  send_resolved = true
+                }
+              ]
+            }
+          ]
+        }
         alertmanagerSpec = {
           resources = {
             requests = { cpu = "25m", memory = "64Mi" }

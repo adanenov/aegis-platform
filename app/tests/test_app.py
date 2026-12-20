@@ -104,3 +104,53 @@ def test_platform_sre_endpoint(client: TestClient, monkeypatch):
     assert body["backups"] == []
     assert body["analysis_runs"] == []
     assert body["alerts"] == []
+
+
+def test_alertmanager_webhook_lifecycle(client: TestClient):
+    firing_payload = {
+        "status": "firing",
+        "alerts": [
+            {
+                "status": "firing",
+                "labels": {"alertname": "Watchdog", "severity": "none"},
+                "annotations": {"summary": "Heartbeat"},
+            },
+            {
+                "status": "firing",
+                "labels": {"alertname": "AegisHighErrorRate", "severity": "critical"},
+                "annotations": {"summary": "5xx > 5%"},
+            },
+        ],
+    }
+
+    # First firing creates 1 incident and ignores Watchdog
+    r1 = client.post("/api/alerts/webhook", json=firing_payload)
+    assert r1.status_code == 200
+    assert r1.json() == {"created": 1, "resolved": 0, "ignored": 1}
+
+    # Duplicate firing does not create duplicates
+    r2 = client.post("/api/alerts/webhook", json=firing_payload)
+    assert r2.status_code == 200
+    assert r2.json() == {"created": 0, "resolved": 0, "ignored": 1}
+
+    items = client.get("/api/items").json()
+    assert len(items) == 1
+    assert items[0]["title"].startswith("[AUTO] AegisHighErrorRate:")
+    assert items[0]["severity"] == "critical"
+    assert items[0]["status"] == "open"
+
+    # Resolved closes the open auto-incident
+    resolved_payload = {
+        "status": "resolved",
+        "alerts": [
+            {
+                "status": "resolved",
+                "labels": {"alertname": "AegisHighErrorRate", "severity": "critical"},
+                "annotations": {"summary": "5xx > 5%"},
+            }
+        ],
+    }
+    r3 = client.post("/api/alerts/webhook", json=resolved_payload)
+    assert r3.status_code == 200
+    assert r3.json() == {"created": 0, "resolved": 1, "ignored": 0}
+    assert client.get("/api/items").json()[0]["status"] == "resolved"

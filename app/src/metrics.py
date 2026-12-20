@@ -15,6 +15,12 @@ HTTP_REQUESTS_TOTAL = Counter(
     ["method", "path", "status"],
 )
 
+AUTO_INCIDENTS_TOTAL = Counter(
+    "aegis_auto_incidents_total",
+    "Total incidents automatically created or resolved via Alertmanager webhook",
+    ["action"],
+)
+
 HTTP_REQUEST_DURATION_SECONDS = Histogram(
     "http_request_duration_seconds",
     "HTTP request latency in seconds",
