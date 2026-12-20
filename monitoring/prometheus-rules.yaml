@@ -1,0 +1,57 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aegis-platform-alerts
+  namespace: monitoring
+  labels:
+    project: aegis-platform
+spec:
+  groups:
+    - name: aegis-app.rules
+      rules:
+        - alert: AegisHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{namespace="app", status=~"5.."}[1m]))
+              /
+              clamp_min(sum(rate(http_requests_total{namespace="app"}[1m])), 0.001)
+            ) > 0.05
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: "High HTTP 5xx error rate on aegis-app"
+            description: "5xx error rate is {{ $value | humanizePercentage }} (> 5%) over the last 1m."
+
+        - alert: AegisHighLatencyP95
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum(rate(http_request_duration_seconds_bucket{namespace="app"}[2m])) by (le)
+            ) > 0.5
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High P95 latency on aegis-app"
+            description: "P95 request latency is {{ $value | humanizeDuration }} (> 500ms)."
+
+        - alert: AegisReplicasDegraded
+          expr: |
+            count(kube_pod_status_ready{namespace="app", pod=~"aegis-app-.*", condition="true"} == 1) < 2
+          for: 30s
+          labels:
+            severity: warning
+          annotations:
+            summary: "aegis-app has fewer than 2 ready replicas"
+            description: "Only {{ $value }} ready replicas of aegis-app in namespace app."
+
+        - alert: AegisNodeNotReady
+          expr: |
+            kube_node_status_condition{condition="Ready", status="true"} == 0
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubernetes node {{ $labels.node }} is NotReady"
+            description: "Node {{ $labels.node }} has been NotReady for more than 30 seconds."

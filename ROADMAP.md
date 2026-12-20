@@ -25,10 +25,10 @@
 - [x] Argo Rollouts `AnalysisTemplate` (автооткат при росте 5xx ошибок в Prometheus > 5%)
 
 ## Этап 4. Наблюдаемость и Disaster Recovery
-- [ ] Дашборд Grafana (RPS, 5xx, Latency P95, CPU/RAM, реплики) как код (JSON)
-- [ ] Alertmanager + Telegram-бот (алерты на падение пода/ноды, 5xx, сбой бэкапа)
-- [ ] Velero + MinIO: регулярные бэкапы namespace `app` и PVC PostgreSQL
-- [ ] DR-скрипт `dr/restore.sh` (`make backup` / `make restore`) и проверка восстановления
+- [x] Дашборд Grafana (RPS, 5xx, Latency P95, CPU/RAM, реплики) как код (JSON)
+- [x] Alertmanager + Telegram-бот (алерты на падение пода/ноды, 5xx, сбой бэкапа)
+- [x] Velero + MinIO: регулярные бэкапы namespace `app` и PVC PostgreSQL
+- [x] DR-скрипт `dr/restore.sh` (`make backup` / `make restore`) и проверка восстановления
 
 ## Этап 5. Эксперименты, Chaos-тестирование и метрики
 - [ ] Сценарий 1: IaC vs ручное развёртывание (время развёртывания)

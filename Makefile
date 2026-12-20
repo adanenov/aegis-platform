@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status
+.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -69,3 +69,18 @@ app-status: ## Показать статус Rollout, подов, Ingress и Ana
 	@echo ""
 	@echo "=== Rollout & Pods (namespace: app) ==="
 	@kubectl -n app get rollout,pods,svc,ingress,analysisrun -o wide 2>/dev/null || true
+
+obs-apply: ## Применить алерты Prometheus, дашборд Grafana и расписание бэкапов Velero
+	kubectl apply -f monitoring/prometheus-rules.yaml
+	kubectl apply -f monitoring/grafana-dashboard-cm.yaml
+	kubectl apply -f dr/backup-schedule.yaml
+	@echo "Observability и DR-расписание применены!"
+
+backup: ## Создать немедленный бэкап namespace app (включая PostgreSQL PVC) в MinIO
+	bash dr/backup.sh
+
+restore: ## Восстановить namespace app и БД из последнего бэкапа Velero с замером RTO
+	bash dr/restore.sh
+
+backups-list: ## Показать список бэкапов и восстановлений Velero
+	@kubectl -n velero get backups,restores,schedules
