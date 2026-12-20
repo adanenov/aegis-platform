@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list
+.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -84,3 +84,12 @@ restore: ## Восстановить namespace app и БД из последне
 
 backups-list: ## Показать список бэкапов и восстановлений Velero
 	@kubectl -n velero get backups,restores,schedules
+
+load-test: ## Запустить нагрузочный тест k6 на 30 секунд (8 VUs)
+	k6 run experiments/load-test.js
+
+chaos-node: ## Эксперимент #3: отказ worker-ноды k3d под нагрузкой k6
+	bash experiments/chaos-node-failure.sh
+
+chaos-rollback: ## Эксперимент #4: багованный Canary-релиз -> автооткат по Prometheus
+	bash experiments/chaos-canary-rollback.sh
