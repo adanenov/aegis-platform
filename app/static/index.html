@@ -3,524 +3,1077 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aegis Platform — Unified DevOps Control Portal</title>
+  <title>Aegis Platform — Internal Developer Portal</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+      --bg: #070b14;
+      --bg-elevated: #0d1424;
+      --card: rgba(17, 25, 43, 0.82);
+      --card-hover: rgba(24, 35, 58, 0.95);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.26);
+      --text: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --muted: #8b9bb4;
       --accent: #38bdf8;
-      --accent-soft: #0284c726;
+      --accent-2: #818cf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
       --ok: #22c55e;
-      --ok-soft: #22c55e22;
+      --ok-soft: rgba(34, 197, 94, 0.14);
       --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
       --err: #ef4444;
-      --err-soft: #ef444422;
+      --err-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
+
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: var(--bg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.14), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(129, 140, 248, 0.10), transparent);
       color: var(--text);
       min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Topbar */
     .topbar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 50;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
-      max-width: 1120px;
+      max-width: 1200px;
       margin: 0 auto;
+      padding: 12px 24px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       flex-wrap: wrap;
-      gap: 14px;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       font-weight: 700;
-      font-size: 1.15rem;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
     }
-    .brand-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: var(--ok);
-      box-shadow: 0 0 10px var(--ok);
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      color: #070b14;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
     }
-    .tabs {
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      display: block;
+      margin-top: -2px;
+    }
+
+    .nav-tabs {
       display: flex;
-      gap: 6px;
-      background: var(--bg);
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.9);
       padding: 4px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
     }
-    .tab-btn {
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       background: transparent;
       color: var(--muted);
       border: none;
-      padding: 8px 16px;
-      border-radius: 7px;
-      font-size: 0.9rem;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.18s ease;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #0b1120;
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(129, 140, 248, 0.2));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
     }
-    .meta-pills {
+
+    .env-status {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
       font-size: 0.8rem;
-      color: var(--muted);
     }
-    .pill {
-      background: var(--card);
-      border: 1px solid var(--border);
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      font-weight: 600;
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+      50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+    }
+    .meta-chip {
       padding: 5px 10px;
       border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
     }
-    .pill strong { color: var(--text); }
+    .meta-chip strong { color: var(--text-secondary); }
+
+    /* Main Layout */
     .container {
-      max-width: 1120px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 24px;
+      padding: 28px 24px 56px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .page-desc {
+      margin: 5px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #0ea5e9);
+      color: #04101f;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--text-secondary);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background: rgba(51, 65, 85, 0.85); color: var(--text); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); }
+    .btn-danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover { background: var(--err-soft); color: #fecaca; }
+
+    /* Section Title */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 28px 0 14px;
     }
     .section-title {
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       color: var(--muted);
-      margin: 24px 0 12px;
       font-weight: 700;
+      margin: 0;
     }
-    .section-title:first-child { margin-top: 0; }
+    .updated-at {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* KPI Cards */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
       gap: 14px;
     }
     .kpi-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s ease;
     }
-    .kpi-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
-    .kpi-value { font-size: 1.85rem; font-weight: 700; color: var(--ok); }
+    .kpi-card:hover { border-color: var(--border-strong); }
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .kpi-label { font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+    .kpi-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+    .kpi-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .kpi-value.ok { color: var(--ok); }
     .kpi-value.warn { color: var(--warn); }
     .kpi-value.err { color: var(--err); }
-    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .kpi-sub { font-size: 0.79rem; color: var(--muted); margin-top: 6px; }
+    .bar-track {
+      height: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--ok);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
 
+    /* Service Cards */
     .services-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
     }
     .svc-card {
       background: var(--card);
       border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .svc-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      background: var(--card-hover);
+    }
+    .svc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .svc-title-wrap { display: flex; align-items: center; gap: 12px; }
+    .svc-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .svc-name { font-weight: 700; font-size: 1rem; margin: 0; }
+    .svc-cat { font-size: 0.76rem; color: var(--muted); }
+    .svc-desc {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .status-badge.online { background: var(--ok-soft); color: var(--ok); }
+    .status-badge.offline { background: var(--err-soft); color: var(--err); }
+    .status-badge.info { background: var(--accent-soft); color: var(--accent); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .svc-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .cred-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+    .copy-chip {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .copy-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Pipeline Strip */
+    .pipeline {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .pipe-node {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      position: relative;
+    }
+    .pipe-step-num {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .pipe-title { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+    .pipe-tech { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    /* Tracker View */
+    .hidden { display: none !important; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .tracker-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .mini-stat {
+      background: var(--card);
+      border: 1px solid var(--border);
       border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .mini-stat .v { font-size: 1.5rem; font-weight: 700; }
+    .mini-stat .k { font-size: 0.78rem; color: var(--muted); }
+
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"], select {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    input.grow { flex: 1; min-width: 240px; }
+
+    .filter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-pill {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .incident-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 4px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .incident-row:last-child { border-bottom: none; }
+    .incident-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sev-tag {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .sev-tag.info { background: var(--accent-soft); color: var(--accent); }
+    .sev-tag.warning { background: var(--warn-soft); color: var(--warn); }
+    .sev-tag.critical { background: var(--err-soft); color: var(--err); }
+    .incident-title { font-weight: 500; font-size: 0.94rem; }
+    .incident-title.resolved { text-decoration: line-through; color: var(--muted); }
+    .incident-time { font-size: 0.76rem; color: var(--muted); }
+    .row-actions { display: flex; gap: 6px; }
+
+    /* SRE & DR View */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .compare-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 18px;
+    }
+    .compare-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .compare-title { font-size: 0.86rem; font-weight: 600; color: var(--text-secondary); }
+    .compare-gain {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--ok);
+      background: var(--ok-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .compare-val { font-size: 1.7rem; font-weight: 700; color: var(--accent); margin: 8px 0 4px; }
+    .compare-before { font-size: 0.79rem; color: var(--muted); }
+
+    .runbook-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .runbook-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 12px;
     }
-    .svc-head {
+    .runbook-cmd {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-    }
-    .svc-name { font-weight: 700; font-size: 1.02rem; }
-    .svc-role { font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
-    .status-tag {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-    .status-tag.online { background: var(--ok-soft); color: var(--ok); }
-    .status-tag.offline { background: var(--err-soft); color: var(--err); }
-    .status-tag.info { background: var(--accent-soft); color: var(--accent); }
-    .svc-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
+      background: #050810;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.8rem;
-      color: var(--muted);
-    }
-    .btn-link {
-      display: inline-block;
-      background: var(--accent);
-      color: #0b1120;
-      text-decoration: none;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 0.82rem;
-    }
-    .btn-link:hover { opacity: 0.9; }
-    .btn-link.ghost {
-      background: transparent;
       color: var(--accent);
-      border: 1px solid var(--border);
     }
 
-    .pipeline {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.86rem;
-    }
-    .pipe-step {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-      border-radius: 8px;
-    }
-    .pipe-step strong { color: var(--accent); display: block; font-size: 0.78rem; }
-    .pipe-arrow { color: var(--muted); font-weight: 700; }
-
-    .bench-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-    }
-    .bench-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-    }
-    .bench-card .num { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
-    .bench-card .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
-
-    /* Tracker Tab */
-    .hidden { display: none; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-    form { display: flex; gap: 10px; flex-wrap: wrap; }
-    input, select, button.primary {
-      padding: 10px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #0f172a;
       color: var(--text);
-      font-size: 0.95rem;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 100;
     }
-    input { flex: 1; min-width: 220px; }
-    button.primary {
-      background: var(--accent);
-      color: #0b1120;
-      font-weight: 600;
-      border: none;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 6px 10px;
-      border-radius: 7px;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    button.danger { color: var(--err); border-color: var(--err); }
-    .item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--border);
-      gap: 12px;
-    }
-    .item:last-child { border-bottom: none; }
-    .sev {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      margin-right: 8px;
-      font-weight: 600;
-    }
-    .sev.info { background: var(--accent-soft); color: var(--accent); }
-    .sev.warning { background: #f59e0b33; color: var(--warn); }
-    .sev.critical { background: var(--err-soft); color: var(--err); }
-    .resolved { text-decoration: line-through; color: var(--muted); }
-    .actions { display: flex; gap: 6px; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
     .error-banner {
       display: none;
       background: var(--err-soft);
       border: 1px solid var(--err);
       color: #fecaca;
-      padding: 12px;
-      border-radius: 8px;
+      padding: 12px 16px;
+      border-radius: 10px;
       margin-bottom: 16px;
-    }
-    .tip {
-      margin-top: 16px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 10px 14px;
-      border-radius: 8px;
-    }
-    code {
-      background: var(--bg);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--accent);
-      font-size: 0.85em;
+      font-size: 0.88rem;
     }
   </style>
 </head>
 <body>
-  <div class="topbar">
+  <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-dot" id="global-dot"></span>
-        Aegis Platform
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          Aegis Platform
+          <span class="brand-sub">Internal Developer Portal</span>
+        </div>
       </div>
-      <div class="tabs">
-        <button class="tab-btn active" id="tab-portal" onclick="switchTab('portal')">Control Portal (DevOps)</button>
-        <button class="tab-btn" id="tab-tracker" onclick="switchTab('tracker')">Tracker App (Бизнес-сервис)</button>
-      </div>
-      <div class="meta-pills">
-        <span class="pill">Ver: <strong id="meta-version">...</strong></span>
-        <span class="pill">Pod: <strong id="meta-pod">...</strong></span>
-        <span class="pill">Fault: <strong id="meta-fault">0</strong></span>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-btn active" id="tab-portal" onclick="switchTab('portal')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Обзор платформы
+        </button>
+        <button class="nav-btn" id="tab-tracker" onclick="switchTab('tracker')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Трекер инцидентов
+        </button>
+        <button class="nav-btn" id="tab-sre" onclick="switchTab('sre')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          SRE &amp; Восстановление
+        </button>
+      </nav>
+
+      <div class="env-status">
+        <span class="live-pill"><span class="pulse-dot"></span>Cluster Healthy</span>
+        <span class="meta-chip">v<strong id="meta-version">...</strong></span>
+        <span class="meta-chip" title="Текущий Kubernetes Pod"><strong id="meta-pod">...</strong></span>
       </div>
     </div>
-  </div>
+  </header>
 
-  <div class="container">
-    <!-- TAB 1: UNIFIED DEVOPS CONTROL PORTAL -->
-    <div id="view-portal">
-      <div class="section-title">Живая телеметрия кластера (из Prometheus)</div>
+  <main class="container">
+    <!-- ==================== VIEW 1: PLATFORM OVERVIEW ==================== -->
+    <section id="view-portal">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Центр управления платформой</h1>
+          <p class="page-desc">Единая точка мониторинга инфраструктуры, GitOps-доставки и аварийного восстановления.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="runTrafficBurst()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Тест трафика (10 req)
+          </button>
+          <button class="btn btn-primary" onclick="loadPlatformStatus(true)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Обновить метрики
+          </button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Живая телеметрия кластера</h2>
+        <span class="updated-at" id="last-updated">Синхронизация...</span>
+      </div>
+
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">Cluster Nodes (k3d)</div>
-          <div class="kpi-value" id="kpi-nodes">—</div>
-          <div class="kpi-sub">1 control-plane + 2 workers</div>
+          <div class="kpi-top">
+            <span class="kpi-label">Узлы кластера (k3s)</span>
+            <span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg></span>
+          </div>
+          <div class="kpi-value ok" id="kpi-nodes">—</div>
+          <div class="kpi-sub">1 control-plane + 2 worker nodes</div>
+          <div class="bar-track"><div class="bar-fill" id="bar-nodes" style="width: 100%"></div></div>
         </div>
+
         <div class="kpi-card">
-          <div class="kpi-label">Ready App Replicas</div>
-          <div class="kpi-value" id="kpi-replicas">—</div>
-          <div class="kpi-sub">Разнесены по разным нодам</div>
+          <div class="kpi-top">
+            <span class="kpi-label">Активные реплики</span>
+            <span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span>
+          </div>
+          <div class="kpi-value ok" id="kpi-replicas">—</div>
+          <div class="kpi-sub">Pod Anti-Affinity на разных узлах</div>
+          <div class="bar-track"><div class="bar-fill" id="bar-replicas" style="width: 100%"></div></div>
         </div>
+
         <div class="kpi-card">
-          <div class="kpi-label">HTTP 5xx Error Rate</div>
-          <div class="kpi-value" id="kpi-err">—</div>
-          <div class="kpi-sub">Порог автоотката Canary: 5%</div>
+          <div class="kpi-top">
+            <span class="kpi-label">Ошибки HTTP 5xx</span>
+            <span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          </div>
+          <div class="kpi-value ok" id="kpi-err">0.00%</div>
+          <div class="kpi-sub">Порог автоотката Canary: &lt; 5.0%</div>
+          <div class="bar-track"><div class="bar-fill" id="bar-err" style="width: 100%"></div></div>
         </div>
+
         <div class="kpi-card">
-          <div class="kpi-label">P95 Latency / RPS</div>
-          <div class="kpi-value" id="kpi-lat">—</div>
-          <div class="kpi-sub" id="kpi-rps">RPS: —</div>
+          <div class="kpi-top">
+            <span class="kpi-label">Задержка P95</span>
+            <span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          </div>
+          <div class="kpi-value ok" id="kpi-lat">—</div>
+          <div class="kpi-sub" id="kpi-rps">Нагрузка: — req/s</div>
+          <div class="bar-track"><div class="bar-fill" style="width: 92%; background: var(--accent)"></div></div>
         </div>
       </div>
 
-      <div class="section-title">Компоненты платформы (единая точка входа)</div>
+      <div class="section-head">
+        <h2 class="section-title">Инфраструктурные сервисы</h2>
+      </div>
+
       <div class="services-grid">
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">ArgoCD — GitOps Доставка</span>
-              <span class="status-tag info" id="st-argocd">...</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">ArgoCD</h3>
+                <span class="svc-cat">GitOps &amp; Непрерывная доставка</span>
+              </div>
             </div>
-            <p class="svc-role">Синхронизирует кластер с GitHub, показывает живое дерево подов и историю автооткатов Canary.</p>
+            <span class="status-badge info" id="st-argocd"><span class="status-dot"></span>...</span>
           </div>
-          <div class="svc-foot">
-            <span>Логин: <code>admin</code></span>
-            <a class="btn-link" href="http://localhost:8081" target="_blank">Открыть :8081</a>
+          <p class="svc-desc">Декларативная синхронизация кластера с Git-репозиторием, автоисправление дрейфа и история Canary-релизов.</p>
+          <div class="svc-footer">
+            <div class="cred-box">
+              Учётка: <button class="copy-chip" onclick="copyText('admin', 'Логин ArgoCD')">admin</button>
+            </div>
+            <a class="btn btn-primary" data-port="8081" href="#" target="_blank">Консоль GitOps</a>
           </div>
-        </div>
+        </article>
 
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">Grafana — Мониторинг</span>
-              <span class="status-tag info" id="st-grafana">...</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">Grafana</h3>
+                <span class="svc-cat">Наблюдаемость и дашборды</span>
+              </div>
             </div>
-            <p class="svc-role">Дашборды RPS, 5xx, Latency P95, CPU/RAM подов и нод в реальном времени.</p>
+            <span class="status-badge info" id="st-grafana"><span class="status-dot"></span>...</span>
           </div>
-          <div class="svc-foot">
-            <span><code>admin</code> / <code>aegisgrafana123</code></span>
-            <a class="btn-link" href="http://localhost:3000" target="_blank">Открыть :3000</a>
+          <p class="svc-desc">Визуализация RPS, ошибок 5xx, задержки P95, загрузки CPU/RAM и состояния всех узлов Kubernetes.</p>
+          <div class="svc-footer">
+            <div class="cred-box">
+              <button class="copy-chip" onclick="copyText('admin', 'Логин Grafana')">admin</button>
+              <button class="copy-chip" onclick="copyText('aegisgrafana123', 'Пароль Grafana')">пароль</button>
+            </div>
+            <a class="btn btn-primary" data-port="3000" href="#" target="_blank">Дашборды</a>
           </div>
-        </div>
+        </article>
 
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">MinIO (S3) — Сейф бэкапов</span>
-              <span class="status-tag info" id="st-minio">...</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">MinIO S3 Storage</h3>
+                <span class="svc-cat">Хранилище резервных копий (Velero)</span>
+              </div>
             </div>
-            <p class="svc-role">Хранилище S3 (бакет <code>velero-backups</code>), куда Velero складывает бэкапы БД и кластера.</p>
+            <span class="status-badge info" id="st-minio"><span class="status-dot"></span>...</span>
           </div>
-          <div class="svc-foot">
-            <span><code>aegisadmin</code> / <code>aegisminio123</code></span>
-            <a class="btn-link" href="http://localhost:9001" target="_blank">Открыть :9001</a>
+          <p class="svc-desc">Изолированное S3-хранилище бэкапов Kubernetes и томов PostgreSQL для аварийного восстановления (DR).</p>
+          <div class="svc-footer">
+            <div class="cred-box">
+              <button class="copy-chip" onclick="copyText('aegisadmin', 'Логин MinIO')">aegisadmin</button>
+              <button class="copy-chip" onclick="copyText('aegisminio123', 'Пароль MinIO')">пароль</button>
+            </div>
+            <a class="btn btn-primary" data-port="9001" href="#" target="_blank">Хранилище S3</a>
           </div>
-        </div>
+        </article>
 
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">Prometheus — Сбор метрик</span>
-              <span class="status-tag info" id="st-prometheus">...</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">Prometheus</h3>
+                <span class="svc-cat">Сбор метрик и правила алертов</span>
+              </div>
             </div>
-            <p class="svc-role">Опрашивает <code>/metrics</code> каждые 10 сек, считает алерты и даёт сигнал на автооткат Rollouts.</p>
+            <span class="status-badge info" id="st-prometheus"><span class="status-dot"></span>...</span>
           </div>
-          <div class="svc-foot">
-            <span>PromQL & Alerts</span>
-            <a class="btn-link ghost" href="http://localhost:9090" target="_blank">Открыть :9090</a>
+          <p class="svc-desc">Движок временных рядов: собирает метрики каждые 10 сек, вычисляет SLA и управляет автооткатом Rollouts.</p>
+          <div class="svc-footer">
+            <div class="cred-box">PromQL &amp; Alert Rules</div>
+            <a class="btn btn-secondary" data-port="9090" href="#" target="_blank">Открыть PromQL</a>
           </div>
-        </div>
+        </article>
 
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">PostgreSQL 16 — База данных</span>
-              <span class="status-tag info" id="st-postgres">...</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">PostgreSQL 16</h3>
+                <span class="svc-cat">Реляционная БД (PVC 1Gi)</span>
+              </div>
             </div>
-            <p class="svc-role">Хранит записи бизнес-сервиса на постоянном томе PVC (1Gi), защищена бэкапами Velero.</p>
+            <span class="status-badge info" id="st-postgres"><span class="status-dot"></span>...</span>
           </div>
-          <div class="svc-foot">
-            <span>RTO восстановления: <strong>85 сек</strong></span>
-            <button class="btn-link ghost" style="cursor:pointer" onclick="switchTab('tracker')">Открыть данные</button>
+          <p class="svc-desc">Постоянное хранилище бизнес-данных с регулярным резервным копированием Velero и подтверждённым RTO 85 сек.</p>
+          <div class="svc-footer">
+            <div class="cred-box">RPO: 6 ч / по запросу</div>
+            <button class="btn btn-secondary" onclick="switchTab('tracker')">Открыть данные</button>
           </div>
-        </div>
+        </article>
 
-        <div class="svc-card">
-          <div>
-            <div class="svc-head">
-              <span class="svc-name">API & Телеметрия сервиса</span>
-              <span class="status-tag online">ready</span>
+        <article class="svc-card">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">Service API &amp; Probes</h3>
+                <span class="svc-cat">FastAPI + OpenAPI + Metrics</span>
+              </div>
             </div>
-            <p class="svc-role">Прямые технические эндпоинты FastAPI для проб Kubernetes, Swagger и Prometheus.</p>
+            <span class="status-badge online"><span class="status-dot"></span>ready</span>
           </div>
-          <div class="svc-foot">
-            <a class="btn-link ghost" href="/docs" target="_blank">Swagger</a>
-            <a class="btn-link ghost" href="/metrics" target="_blank">/metrics</a>
-            <a class="btn-link ghost" href="/health" target="_blank">/health</a>
+          <p class="svc-desc">Интерактивная документация REST API, Kubernetes liveness/readiness пробы и экспортёр метрик.</p>
+          <div class="svc-footer">
+            <a class="btn btn-ghost" href="/docs" target="_blank">Swagger API</a>
+            <a class="btn btn-ghost" href="/metrics" target="_blank">/metrics</a>
+            <a class="btn btn-ghost" href="/health" target="_blank">/health</a>
           </div>
-        </div>
+        </article>
       </div>
 
-      <div class="section-title">Сквозной конвейер автоматизации (Git → Prod → DR)</div>
+      <div class="section-head">
+        <h2 class="section-title">Архитектура конвейера (Git → Prod → DR)</h2>
+      </div>
       <div class="pipeline">
-        <div class="pipe-step"><strong>1. IaC</strong>OpenTofu + k3d</div>
-        <span class="pipe-arrow">→</span>
-        <div class="pipe-step"><strong>2. CI & Sec</strong>GitHub Actions + Trivy</div>
-        <span class="pipe-arrow">→</span>
-        <div class="pipe-step"><strong>3. Registry</strong>GHCR</div>
-        <span class="pipe-arrow">→</span>
-        <div class="pipe-step"><strong>4. GitOps & Canary</strong>ArgoCD + Rollouts</div>
-        <span class="pipe-arrow">→</span>
-        <div class="pipe-step"><strong>5. Observability</strong>Prometheus + Grafana</div>
-        <span class="pipe-arrow">→</span>
-        <div class="pipe-step"><strong>6. Recovery (DR)</strong>Velero → MinIO S3</div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">01 · IaC</div>
+          <div class="pipe-title">Инфраструктура</div>
+          <div class="pipe-tech">OpenTofu + k3d (3 nodes)</div>
+        </div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">02 · CI &amp; Sec</div>
+          <div class="pipe-title">Сборка и скан</div>
+          <div class="pipe-tech">GitHub Actions + Trivy</div>
+        </div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">03 · Registry</div>
+          <div class="pipe-title">Реестр образов</div>
+          <div class="pipe-tech">GitHub Container Registry</div>
+        </div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">04 · GitOps</div>
+          <div class="pipe-title">Canary-доставка</div>
+          <div class="pipe-tech">ArgoCD + Argo Rollouts</div>
+        </div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">05 · Observability</div>
+          <div class="pipe-title">Контроль SLA</div>
+          <div class="pipe-tech">Prometheus + Grafana</div>
+        </div>
+        <div class="pipe-node">
+          <div class="pipe-step-num">06 · Recovery</div>
+          <div class="pipe-title">Бэкап и DR</div>
+          <div class="pipe-tech">Velero → MinIO S3</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: BUSINESS TRACKER APP ==================== -->
+    <section id="view-tracker" class="hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Трекер инцидентов и задач</h1>
+          <p class="page-desc">Рабочий бизнес-сервис платформы с хранением данных в PostgreSQL и балансировкой по подам.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="loadItems()">Обновить список</button>
+        </div>
       </div>
 
-      <div class="section-title">Подтверждённые метрики платформы (Глава 3)</div>
-      <div class="bench-grid">
-        <div class="bench-card">
-          <div class="num">493 сек</div>
-          <div class="lbl">Развёртывание среды с нуля (IaC)</div>
-        </div>
-        <div class="bench-card">
-          <div class="num">89 сек</div>
-          <div class="lbl">CI/CD Lead Time (тесты + Trivy + GitOps)</div>
-        </div>
-        <div class="bench-card">
-          <div class="num">45 сек</div>
-          <div class="lbl">Canary Auto-Rollback при 5xx сбое</div>
-        </div>
-        <div class="bench-card">
-          <div class="num">85 сек</div>
-          <div class="lbl">Disaster Recovery RTO (Velero + БД)</div>
-        </div>
-      </div>
-
-      <div class="tip">
-        Совет: чтобы кнопки ArgoCD (<code>:8081</code>), Grafana (<code>:3000</code>) и Prometheus (<code>:9090</code>) открывались сразу в 1 клик, запусти в терминале одну команду: <code>make portal-ports</code>.
-      </div>
-    </div>
-
-    <!-- TAB 2: BUSINESS TRACKER APP -->
-    <div id="view-tracker" class="hidden">
       <div id="error-banner" class="error-banner"></div>
 
-      <div class="card">
-        <form id="create-form">
-          <input id="title-input" type="text" placeholder="Описание события или задачи..." required />
+      <div class="tracker-stats">
+        <div class="mini-stat"><div class="v" id="cnt-total">0</div><div class="k">Всего записей</div></div>
+        <div class="mini-stat"><div class="v" style="color: var(--accent)" id="cnt-open">0</div><div class="k">В работе (Open)</div></div>
+        <div class="mini-stat"><div class="v" style="color: var(--err)" id="cnt-crit">0</div><div class="k">Критичные (Critical)</div></div>
+        <div class="mini-stat"><div class="v" style="color: var(--ok)" id="cnt-resolved">0</div><div class="k">Закрыто (Resolved)</div></div>
+      </div>
+
+      <div class="panel">
+        <form id="create-form" class="form-row">
+          <input id="title-input" class="grow" type="text" placeholder="Опишите инцидент или задачу инфраструктуры..." required />
           <select id="severity-input">
-            <option value="info">info</option>
-            <option value="warning">warning</option>
-            <option value="critical">critical</option>
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="critical">Critical</option>
           </select>
-          <button class="primary" type="submit">Добавить</button>
+          <button class="btn btn-primary" type="submit">Создать запись</button>
         </form>
       </div>
 
-      <div class="card">
-        <div id="items-list">Загрузка...</div>
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="filter-pills">
+            <button class="filter-pill active" onclick="setFilter('all', this)">Все</button>
+            <button class="filter-pill" onclick="setFilter('critical', this)">Critical</button>
+            <button class="filter-pill" onclick="setFilter('warning', this)">Warning</button>
+            <button class="filter-pill" onclick="setFilter('info', this)">Info</button>
+          </div>
+          <input id="search-input" type="text" placeholder="Поиск по названию..." oninput="renderItems()" />
+        </div>
+        <div id="items-list">Загрузка записей...</div>
       </div>
-    </div>
-  </div>
+    </section>
+
+    <!-- ==================== VIEW 3: SRE & DISASTER RECOVERY ==================== -->
+    <section id="view-sre" class="hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">SRE, Отказоустойчивость и DORA-метрики</h1>
+          <p class="page-desc">Подтверждённые экспериментальные показатели платформы и сценарии проверки отказоустойчивости.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary" onclick="runTrafficBurst()">Прогнать тест нагрузки (10 req)</button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Сравнение «До» (ручная эксплуатация) vs «После» (Aegis Platform)</h2>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-card">
+          <div class="compare-head">
+            <span class="compare-title">Развёртывание среды (IaC)</span>
+            <span class="compare-gain">в 9× быстрее</span>
+          </div>
+          <div class="compare-val">493 сек</div>
+          <div class="compare-before">Было вручную: 60–90 мин · Повторно: 106 сек</div>
+        </div>
+        <div class="compare-card">
+          <div class="compare-head">
+            <span class="compare-title">CI/CD Lead Time</span>
+            <span class="compare-gain">в 18× быстрее</span>
+          </div>
+          <div class="compare-val">89 сек</div>
+          <div class="compare-before">Было вручную: 30–45 мин · Тесты + Trivy + GitOps</div>
+        </div>
+        <div class="compare-card">
+          <div class="compare-head">
+            <span class="compare-title">Canary Auto-Rollback</span>
+            <span class="compare-gain">85.3% без сбоя</span>
+          </div>
+          <div class="compare-val">45 сек</div>
+          <div class="compare-before">Было вручную: 15–30 мин · Откат по Prometheus 5xx</div>
+        </div>
+        <div class="compare-card">
+          <div class="compare-head">
+            <span class="compare-title">Disaster Recovery (RTO)</span>
+            <span class="compare-gain">в 30× быстрее</span>
+          </div>
+          <div class="compare-val">85 сек</div>
+          <div class="compare-before">Было вручную: 40–120 мин · Полный restore БД из S3</div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Runbook-команды для демонстрации и проверки</h2>
+      </div>
+      <div class="runbook-grid">
+        <div class="runbook-card">
+          <div>
+            <strong>Резервное копирование БД и кластера</strong>
+            <p class="svc-desc" style="margin-top:6px">Создаёт снимок namespace <code>app</code> и PVC PostgreSQL в MinIO S3.</p>
+          </div>
+          <div class="runbook-cmd">
+            <span>make backup</span>
+            <button class="copy-chip" onclick="copyText('make backup', 'Команда бэкапа')">Copy</button>
+          </div>
+        </div>
+        <div class="runbook-card">
+          <div>
+            <strong>Аварийное восстановление (DR Test)</strong>
+            <p class="svc-desc" style="margin-top:6px">Удаляет namespace и БД, затем восстанавливает всё из последнего бэкапа с замером RTO.</p>
+          </div>
+          <div class="runbook-cmd">
+            <span>make restore</span>
+            <button class="copy-chip" onclick="copyText('make restore', 'Команда восстановления')">Copy</button>
+          </div>
+        </div>
+        <div class="runbook-card">
+          <div>
+            <strong>Chaos: дефектный Canary-релиз</strong>
+            <p class="svc-desc" style="margin-top:6px">Выкатывает релиз с 80% ошибок 500 и проверяет автоматический откат Argo Rollouts.</p>
+          </div>
+          <div class="runbook-cmd">
+            <span>make chaos-rollback</span>
+            <button class="copy-chip" onclick="copyText('make chaos-rollback', 'Chaos Rollback')">Copy</button>
+          </div>
+        </div>
+        <div class="runbook-card">
+          <div>
+            <strong>Chaos: отказ узла кластера</strong>
+            <p class="svc-desc" style="margin-top:6px">Останавливает worker-ноду под нагрузкой k6 и проверяет самовосстановление Kubernetes.</p>
+          </div>
+          <div class="runbook-cmd">
+            <span>make chaos-node</span>
+            <button class="copy-chip" onclick="copyText('make chaos-node', 'Chaos Node')">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
 
   <script>
-    const errorBanner = document.getElementById("error-banner");
+    let allItems = [];
+    let activeFilter = "all";
+    let toastTimer = null;
+
+    // Resolve service links dynamically using current hostname (works on localhost, LAN IP, or domain)
+    function initDynamicLinks() {
+      const host = window.location.hostname || "localhost";
+      const proto = window.location.protocol === "https:" ? "https:" : "http:";
+      document.querySelectorAll("a[data-port]").forEach((a) => {
+        a.href = `${proto}//${host}:${a.dataset.port}`;
+      });
+    }
+
+    function showToast(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`${label} скопирован: ${text}`);
+      } catch {
+        showToast(`Скопируйте вручную: ${text}`);
+      }
+    }
 
     function switchTab(name) {
-      document.getElementById("view-portal").classList.toggle("hidden", name !== "portal");
-      document.getElementById("view-tracker").classList.toggle("hidden", name !== "tracker");
-      document.getElementById("tab-portal").classList.toggle("active", name === "portal");
-      document.getElementById("tab-tracker").classList.toggle("active", name === "tracker");
+      ["portal", "tracker", "sre"].forEach((t) => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== name);
+        document.getElementById(`tab-${t}`).classList.toggle("active", t === name);
+      });
       if (name === "tracker") loadItems();
     }
 
     function setBadge(id, state) {
       const el = document.getElementById(id);
       if (!el) return;
-      el.textContent = state;
-      el.className = "status-tag " + (state === "online" ? "online" : "offline");
+      const isOnline = state === "online";
+      el.innerHTML = `<span class="status-dot"></span>${isOnline ? "online" : "offline"}`;
+      el.className = "status-badge " + (isOnline ? "online" : "offline");
     }
 
-    async function loadPlatformStatus() {
+    async function loadPlatformStatus(manual = false) {
       try {
         const res = await fetch("/api/platform/status");
         if (!res.ok) return;
@@ -528,72 +1081,129 @@
 
         document.getElementById("meta-version").textContent = data.app.version;
         document.getElementById("meta-pod").textContent = data.app.hostname;
-        document.getElementById("meta-fault").textContent = data.app.fault_rate;
 
         setBadge("st-argocd", data.services.argocd);
         setBadge("st-prometheus", data.services.prometheus);
-        setBadge("st-grafana", data.services.prometheus); // Grafana lives alongside Prometheus
+        setBadge("st-grafana", data.services.prometheus);
         setBadge("st-minio", data.services.minio);
         setBadge("st-postgres", data.services.postgres);
 
         const m = data.metrics;
-        document.getElementById("kpi-nodes").textContent = m.ready_nodes !== null ? `${m.ready_nodes} / 3` : "local";
-        document.getElementById("kpi-replicas").textContent = m.ready_replicas !== null ? `${m.ready_replicas} / 2` : "local";
+        const nodesEl = document.getElementById("kpi-nodes");
+        if (m.ready_nodes !== null) {
+          nodesEl.textContent = `${m.ready_nodes} / 3`;
+          nodesEl.className = "kpi-value " + (m.ready_nodes >= 3 ? "ok" : "warn");
+          document.getElementById("bar-nodes").style.width = `${Math.min(100, (m.ready_nodes / 3) * 100)}%`;
+        } else {
+          nodesEl.textContent = "Local";
+        }
+
+        const repEl = document.getElementById("kpi-replicas");
+        if (m.ready_replicas !== null) {
+          repEl.textContent = `${m.ready_replicas} / 2`;
+          repEl.className = "kpi-value " + (m.ready_replicas >= 2 ? "ok" : "warn");
+          document.getElementById("bar-replicas").style.width = `${Math.min(100, (m.ready_replicas / 2) * 100)}%`;
+        } else {
+          repEl.textContent = "Local";
+        }
 
         const errEl = document.getElementById("kpi-err");
         if (m.error_rate_pct !== null) {
           errEl.textContent = `${m.error_rate_pct.toFixed(2)}%`;
-          errEl.className = "kpi-value" + (m.error_rate_pct >= 5 ? " err" : m.error_rate_pct > 0 ? " warn" : "");
-        } else {
-          errEl.textContent = "0.00%";
+          errEl.className = "kpi-value " + (m.error_rate_pct >= 5 ? "err" : m.error_rate_pct > 0 ? "warn" : "ok");
         }
 
         document.getElementById("kpi-lat").textContent = m.p95_latency_ms !== null ? `${m.p95_latency_ms} ms` : "—";
-        document.getElementById("kpi-rps").textContent = `RPS: ${m.rps !== null ? m.rps : "—"}`;
+        document.getElementById("kpi-rps").textContent = `Нагрузка: ${m.rps !== null ? m.rps : "0.0"} req/s`;
+
+        const now = new Date().toLocaleTimeString("ru-RU");
+        document.getElementById("last-updated").textContent = `Обновлено: ${now}`;
+        if (manual) showToast("Телеметрия кластера обновлена");
       } catch {}
     }
 
-    function showError(msg) {
-      errorBanner.textContent = msg;
-      errorBanner.style.display = "block";
+    async function runTrafficBurst() {
+      showToast("Отправка 10 тестовых запросов к API...");
+      const start = performance.now();
+      let okCount = 0;
+      await Promise.all(
+        Array.from({ length: 10 }, () =>
+          fetch("/api/items").then((r) => { if (r.ok) okCount++; }).catch(() => {})
+        )
+      );
+      const elapsed = Math.round(performance.now() - start);
+      showToast(`Готово: ${okCount}/10 OK за ${elapsed} мс (метрики отправлены в Prometheus)`);
+      setTimeout(() => loadPlatformStatus(false), 1200);
     }
-    function clearError() {
-      errorBanner.style.display = "none";
+
+    function setFilter(sev, btn) {
+      activeFilter = sev;
+      document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderItems();
+    }
+
+    function renderItems() {
+      const list = document.getElementById("items-list");
+      const q = (document.getElementById("search-input").value || "").toLowerCase().trim();
+
+      document.getElementById("cnt-total").textContent = allItems.length;
+      document.getElementById("cnt-open").textContent = allItems.filter((i) => i.status === "open").length;
+      document.getElementById("cnt-crit").textContent = allItems.filter((i) => i.severity === "critical" && i.status === "open").length;
+      document.getElementById("cnt-resolved").textContent = allItems.filter((i) => i.status === "resolved").length;
+
+      const filtered = allItems.filter((item) => {
+        if (activeFilter !== "all" && item.severity !== activeFilter) return false;
+        if (q && !item.title.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<div style="color: var(--muted); padding: 12px 0;">Записей по текущему фильтру не найдено.</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map((item) => `
+        <div class="incident-row">
+          <div class="incident-main">
+            <span class="sev-tag ${item.severity}">${item.severity}</span>
+            <span class="incident-title ${item.status === 'resolved' ? 'resolved' : ''}">${escapeHtml(item.title)}</span>
+            <span class="incident-time">#${item.id}</span>
+          </div>
+          <div class="row-actions">
+            <button class="btn btn-ghost" onclick="toggleStatus(${item.id}, '${item.status === 'open' ? 'resolved' : 'open'}')">
+              ${item.status === 'open' ? 'Закрыть' : 'Вернуть'}
+            </button>
+            <button class="btn btn-ghost btn-danger" onclick="deleteItem(${item.id})">Удалить</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
     }
 
     async function loadItems() {
-      clearError();
-      const list = document.getElementById("items-list");
+      const banner = document.getElementById("error-banner");
+      banner.style.display = "none";
       try {
         const res = await fetch("/api/items");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const items = await res.json();
-        if (!items.length) {
-          list.innerHTML = '<div style="color: var(--muted)">Записей пока нет. Добавьте первую!</div>';
-          return;
-        }
-        list.innerHTML = items.map(item => `
-          <div class="item">
-            <div>
-              <span class="sev ${item.severity}">${item.severity}</span>
-              <span class="${item.status === 'resolved' ? 'resolved' : ''}">${item.title}</span>
-            </div>
-            <div class="actions">
-              <button class="secondary" onclick="toggleStatus(${item.id}, '${item.status === 'open' ? 'resolved' : 'open'}')">
-                ${item.status === 'open' ? 'Закрыть' : 'Открыть'}
-              </button>
-              <button class="secondary danger" onclick="deleteItem(${item.id})">Удалить</button>
-            </div>
-          </div>
-        `).join("");
+        allItems = await res.json();
+        renderItems();
       } catch (err) {
-        showError("Ошибка API: " + err.message);
+        banner.textContent = "Ошибка обращения к API: " + err.message;
+        banner.style.display = "block";
       }
     }
 
     document.getElementById("create-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const title = document.getElementById("title-input").value.trim();
+      const input = document.getElementById("title-input");
+      const title = input.value.trim();
       const severity = document.getElementById("severity-input").value;
       if (!title) return;
       const res = await fetch("/api/items", {
@@ -602,10 +1212,11 @@
         body: JSON.stringify({ title, severity })
       });
       if (!res.ok) {
-        showError(`Ошибка создания: HTTP ${res.status}`);
+        showToast(`Ошибка создания: HTTP ${res.status}`);
         return;
       }
-      document.getElementById("title-input").value = "";
+      input.value = "";
+      showToast("Запись сохранена в PostgreSQL");
       loadItems();
     });
 
@@ -620,11 +1231,13 @@
 
     async function deleteItem(id) {
       await fetch(`/api/items/${id}`, { method: "DELETE" });
+      showToast("Запись удалена");
       loadItems();
     }
 
+    initDynamicLinks();
     loadPlatformStatus();
-    setInterval(loadPlatformStatus, 5000);
+    setInterval(() => loadPlatformStatus(false), 5000);
   </script>
 </body>
 </html>
