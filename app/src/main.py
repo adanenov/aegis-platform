@@ -14,6 +14,7 @@ from src.config import settings
 from src.database import check_db_connection, get_db, init_db
 from src.metrics import PrometheusMiddleware, metrics_response
 from src.models import IncidentItem
+from src.platform_status import collect_platform_status
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -90,6 +91,11 @@ def ready():
 @app.get("/metrics", include_in_schema=False)
 def metrics():
     return metrics_response()
+
+
+@app.get("/api/platform/status")
+async def platform_status():
+    return await collect_platform_status()
 
 
 @app.get("/api/items", response_model=list[IncidentOut])

@@ -83,3 +83,13 @@ def test_fault_injection(client: TestClient):
     res = client.get("/api/items")
     assert res.status_code == 500
     assert "Injected fault" in res.json()["detail"]
+
+
+def test_platform_status_endpoint(client: TestClient, monkeypatch):
+    monkeypatch.setattr("src.platform_status._http_ok", lambda *_args, **_kwargs: False)
+    res = client.get("/api/platform/status")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["app"]["version"] == "1.0.0-test"
+    assert body["services"]["postgres"] == "online"
+    assert "metrics" in body
