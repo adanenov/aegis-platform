@@ -2,12 +2,12 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/adanenov/aegis-app
-  tag: "688334f"
+  tag: "b4d18ab"
   pullPolicy: Always
 
 app:
   name: "Aegis Platform Tracker"
-  version: "1.0.688334f"
+  version: "1.0.b4d18ab"
   faultRate: "0.0"
   faultLatencyMs: "0"
 
