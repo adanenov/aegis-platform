@@ -108,6 +108,12 @@ resource "helm_release" "kube_prometheus_stack" {
 
       grafana = {
         adminPassword = var.grafana_admin_password
+        "grafana.ini" = {
+          "auth.anonymous" = {
+            enabled  = true
+            org_role = "Viewer"
+          }
+        }
         resources = {
           requests = { cpu = "50m", memory = "128Mi" }
           limits   = { memory = "384Mi" }

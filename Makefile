@@ -105,14 +105,15 @@ chaos-node: ## Эксперимент #3: отказ worker-ноды k3d под 
 chaos-rollback: ## Эксперимент #4: багованный Canary-релиз -> автооткат по Prometheus
 	bash experiments/chaos-canary-rollback.sh
 
-portal-urls: ## Показать прямые Ingress-адреса всех сервисов платформы (port-forward не нужен)
-	@echo "=== Aegis Platform & Managed Workload URLs ==="
-	@echo "  NovaStore (Shop): http://shop.aegis.localhost:8080"
-	@echo "  Aegis Portal:     http://aegis.localhost:8080"
-	@echo "  ArgoCD:           http://argocd.aegis.localhost:8080"
-	@echo "  Grafana:          http://grafana.aegis.localhost:8080"
-	@echo "  Prometheus:       http://prometheus.aegis.localhost:8080"
-	@echo "  MinIO (S3):       http://s3.aegis.localhost:9001"
-	@echo ""
-	@echo "ArgoCD admin password:"
-	@kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d; echo ""
+portal-urls: ## Показать прямые Ingress-адреса, логины и пароль ArgoCD
+	@echo "=============================================================="
+	@echo " Aegis Platform & NovaStore — Ссылки и доступы"
+	@echo "=============================================================="
+	@echo "  NovaStore (Магазин): http://shop.aegis.localhost:8080   (без пароля)"
+	@echo "  Aegis Portal (IDP):  http://aegis.localhost:8080        (без пароля)"
+	@echo "  Prometheus:          http://prometheus.aegis.localhost:8080"
+	@echo "  Grafana:             http://grafana.aegis.localhost:8080 (admin / aegisgrafana123)"
+	@echo "  MinIO (S3):          http://s3.aegis.localhost:9001      (aegisadmin / aegisminio123)"
+	@ARGOCD_PASS=$$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d 2>/dev/null || echo "<cluster not running>"); \
+	echo "  ArgoCD:              http://argocd.aegis.localhost:8080  (admin / $$ARGOCD_PASS)"
+	@echo "=============================================================="
