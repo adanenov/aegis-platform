@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: aegis-error-rate-check
+  labels:
+    app: aegis-app
+spec:
+  metrics:
+    - name: error-rate-5xx
+      interval: 15s
+      count: 3
+      failureLimit: 1
+      successCondition: "len(result) == 0 || result[0] < {{ .Values.canary.maxErrorRate }}"
+      provider:
+        prometheus:
+          address: {{ .Values.canary.prometheusAddress }}
+          query: |
+            sum(rate(http_requests_total{namespace="app", status=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(http_requests_total{namespace="app"}[1m])), 0.001)

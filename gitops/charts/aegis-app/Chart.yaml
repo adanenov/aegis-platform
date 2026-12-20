@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aegis-app
+description: Helm chart for Aegis Platform demo service with PostgreSQL, Prometheus ServiceMonitor, and Argo Rollouts Canary
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

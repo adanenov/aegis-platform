@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down
+.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -58,3 +58,14 @@ infra-down: ## Полностью удалить инфраструктуру (O
 	-cd infra && tofu destroy -auto-approve
 	-k3d cluster delete $(CLUSTER_NAME)
 	-docker network rm $(DOCKER_NET)
+
+gitops-bootstrap: ## Подключить приложение в ArgoCD (GitOps auto-sync)
+	kubectl apply -f gitops/argocd-app.yaml
+	@echo "ArgoCD Application 'aegis-app' применено. Проверь статус: make app-status"
+
+app-status: ## Показать статус Rollout, подов, Ingress и AnalysisRun в namespace app
+	@echo "=== ArgoCD Application ==="
+	@kubectl -n argocd get application aegis-app 2>/dev/null || true
+	@echo ""
+	@echo "=== Rollout & Pods (namespace: app) ==="
+	@kubectl -n app get rollout,pods,svc,ingress,analysisrun -o wide 2>/dev/null || true

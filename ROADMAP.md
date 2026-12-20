@@ -19,10 +19,10 @@
 - [x] Команды `make infra-up` / `make infra-down` и замер времени развёртывания с нуля
 
 ## Этап 3. Непрерывная доставка (CI/CD + GitOps)
-- [ ] Helm-чарт приложения (`gitops/charts/app`) с PostgreSQL, Probes, Resource limits и `Rollout` (Argo Rollouts)
-- [ ] GitHub Actions: lint (`ruff`) → `pytest` → Docker build → `Trivy` scan → push в GHCR → GitOps update
-- [ ] ArgoCD Application с `autoSync` и `selfHeal: true`
-- [ ] Argo Rollouts `AnalysisTemplate` (автооткат при росте 5xx ошибок в Prometheus > 5%)
+- [x] Helm-чарт приложения (`gitops/charts/aegis-app`) с PostgreSQL, Probes, Resource limits и `Rollout` (Argo Rollouts)
+- [x] GitHub Actions: lint (`ruff`) → `pytest` → Docker build → `Trivy` scan → push в GHCR → GitOps update
+- [x] ArgoCD Application с `autoSync` и `selfHeal: true`
+- [x] Argo Rollouts `AnalysisTemplate` (автооткат при росте 5xx ошибок в Prometheus > 5%)
 
 ## Этап 4. Наблюдаемость и Disaster Recovery
 - [ ] Дашборд Grafana (RPS, 5xx, Latency P95, CPU/RAM, реплики) как код (JSON)

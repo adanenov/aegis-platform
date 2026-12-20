@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: aegis-app
+  labels:
+    app: aegis-app
+spec:
+  selector:
+    matchLabels:
+      app: aegis-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s

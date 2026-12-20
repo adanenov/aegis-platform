@@ -1,0 +1,39 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/adanenov/aegis-app
+  tag: "latest"
+  pullPolicy: Always
+
+app:
+  name: "Aegis Platform Tracker"
+  version: "1.0.0"
+  faultRate: "0.0"
+  faultLatencyMs: "0"
+
+service:
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+postgres:
+  image: postgres:16-alpine
+  database: aegis
+  user: aegis
+  password: aegis_k8s_password
+  storageSize: 1Gi
+
+canary:
+  pauseDuration: 20s
+  prometheusAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+  maxErrorRate: 0.05
