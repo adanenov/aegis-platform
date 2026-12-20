@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BACKUP_NAME="aegis-backup-$(date +%Y%m%d-%H%M%S)"
+BACKUP_NAME="novastore-backup-$(date +%Y%m%d-%H%M%S)"
 START_TS=$(date +%s)
 
-echo "==> Creating Velero backup '${BACKUP_NAME}' (namespace: app + PostgreSQL PVC)..."
+echo "==> Creating Velero backup '${BACKUP_NAME}' (namespace: shop + NovaStore PostgreSQL PVC)..."
 
 cat <<EOF | kubectl apply -f -
 apiVersion: velero.io/v1
@@ -14,9 +14,10 @@ metadata:
   namespace: velero
   labels:
     project: aegis-platform
+    workload: novastore-shop
 spec:
   includedNamespaces:
-    - app
+    - shop
   defaultVolumesToFsBackup: true
   storageLocation: default
   ttl: 168h0m0s

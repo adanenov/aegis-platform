@@ -3,30 +3,31 @@ set -euo pipefail
 
 BACKUP_NAME="${1:-}"
 if [ -z "${BACKUP_NAME}" ]; then
-  BACKUP_NAME=$(kubectl -n velero get backups \
+  BACKUP_NAME=$(kubectl -n velero get backups -l workload=novastore-shop \
     --sort-by=.metadata.creationTimestamp \
     -o jsonpath='{range .items[?(@.status.phase=="Completed")]}{.metadata.name}{"\n"}{end}' \
     | tail -n 1)
 fi
 
 if [ -z "${BACKUP_NAME}" ]; then
-  echo "ERROR: No Completed Velero backups found. Run 'make backup' first."
+  echo "ERROR: No Completed Velero backups found for NovaStore. Run 'make backup' first."
   exit 1
 fi
 
-RESTORE_NAME="aegis-restore-$(date +%Y%m%d-%H%M%S)"
+RESTORE_NAME="novastore-restore-$(date +%Y%m%d-%H%M%S)"
 START_TS=$(date +%s)
 
-echo "==> [DR] Starting recovery from backup '${BACKUP_NAME}'..."
+echo "==> [DR] Starting NovaStore recovery from backup '${BACKUP_NAME}'..."
+echo "    (Notice: Aegis Control Portal on http://aegis.localhost:8080 stays 100% ONLINE!)"
 
-# 1. Pause ArgoCD automated sync during restore to prevent PVC/pod race
-kubectl -n argocd patch application aegis-app --type merge \
+# 1. Pause ArgoCD automated sync for novastore-shop during restore
+kubectl -n argocd patch application novastore-shop --type merge \
   -p '{"spec":{"syncPolicy":{"automated":null}}}' >/dev/null 2>&1 || true
 
-# 2. Ensure namespace 'app' is cleanly removed before restore if requested or already deleted
-if kubectl get ns app >/dev/null 2>&1; then
-  echo "==> [DR] Deleting existing namespace 'app' to perform clean restore..."
-  kubectl delete ns app --wait=true --timeout=120s
+# 2. Simulate catastrophic loss of NovaStore namespace & PostgreSQL database
+if kubectl get ns shop >/dev/null 2>&1; then
+  echo "==> [DR] Deleting namespace 'shop' (NovaStore + PostgreSQL orders DB)..."
+  kubectl delete ns shop --wait=true --timeout=120s
 fi
 
 # 3. Trigger Velero Restore
@@ -40,7 +41,7 @@ metadata:
 spec:
   backupName: ${BACKUP_NAME}
   includedNamespaces:
-    - app
+    - shop
   restorePVs: true
 EOF
 
@@ -64,18 +65,18 @@ while true; do
   esac
 done
 
-# 5. Wait for PostgreSQL and aegis-app pods to become Ready
-echo "==> [DR] Waiting for PostgreSQL and aegis-app pods to be Ready..."
-kubectl -n app wait --for=condition=ready pod -l app=aegis-postgres --timeout=180s
-kubectl -n app wait --for=condition=ready pod -l app=aegis-app --timeout=180s
+# 5. Wait for PostgreSQL and novastore-shop pods to become Ready
+echo "==> [DR] Waiting for NovaStore PostgreSQL and web pods to be Ready..."
+kubectl -n shop wait --for=condition=ready pod -l app=shop-postgres --timeout=180s
+kubectl -n shop wait --for=condition=ready pod -l app=novastore-shop --timeout=180s
 
 # 6. Re-enable ArgoCD automated sync
-kubectl -n argocd patch application aegis-app --type merge \
+kubectl -n argocd patch application novastore-shop --type merge \
   -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}' >/dev/null 2>&1 || true
 
-# 7. Verify HTTP /ready endpoint
-echo "==> [DR] Verifying HTTP readiness on http://localhost:8080/ready..."
-until curl -sf http://localhost:8080/ready >/dev/null 2>&1; do
+# 7. Verify HTTP /ready endpoint via Traefik Ingress
+echo "==> [DR] Verifying NovaStore HTTP readiness..."
+until curl -sf -H "Host: shop.aegis.localhost" http://127.0.0.1:8080/ready >/dev/null 2>&1; do
   sleep 2
 done
 
@@ -84,10 +85,10 @@ RTO=$((END_TS - START_TS))
 
 echo ""
 echo "=============================================="
-echo " Disaster Recovery COMPLETED!"
+echo " NovaStore Disaster Recovery COMPLETED!"
 echo " Backup used : ${BACKUP_NAME}"
 echo " Measured RTO: ${RTO} seconds"
 echo "=============================================="
-echo "Restored items from PostgreSQL:"
-curl -s http://localhost:8080/api/items
+echo "Restored customer orders from PostgreSQL:"
+curl -s -H "Host: shop.aegis.localhost" http://127.0.0.1:8080/api/orders
 echo ""

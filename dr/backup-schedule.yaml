@@ -1,7 +1,7 @@
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:
-  name: aegis-app-scheduled-backup
+  name: novastore-shop-scheduled-backup
   namespace: velero
   labels:
     project: aegis-platform
@@ -9,7 +9,7 @@ spec:
   schedule: "0 */6 * * *"
   template:
     includedNamespaces:
-      - app
+      - shop
     defaultVolumesToFsBackup: true
     storageLocation: default
     ttl: 168h0m0s

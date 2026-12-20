@@ -7,44 +7,44 @@ metadata:
     project: aegis-platform
 spec:
   groups:
-    - name: aegis-app.rules
+    - name: novastore-shop.rules
       rules:
-        - alert: AegisHighErrorRate
+        - alert: NovaStoreHighErrorRate
           expr: |
             (
-              sum(rate(http_requests_total{namespace="app", status=~"5.."}[1m]))
+              sum(rate(http_requests_total{namespace="shop", status=~"5.."}[1m]))
               /
-              clamp_min(sum(rate(http_requests_total{namespace="app"}[1m])), 0.001)
+              clamp_min(sum(rate(http_requests_total{namespace="shop"}[1m])), 0.001)
             ) > 0.05
           for: 30s
           labels:
             severity: critical
           annotations:
-            summary: "High HTTP 5xx error rate on aegis-app"
-            description: "5xx error rate is {{ $value | humanizePercentage }} (> 5%) over the last 1m."
+            summary: "High HTTP 5xx error rate on NovaStore E-Commerce"
+            description: "NovaStore 5xx error rate is {{ $value | humanizePercentage }} (> 5%) over the last 1m."
 
-        - alert: AegisHighLatencyP95
+        - alert: NovaStoreHighLatencyP95
           expr: |
             histogram_quantile(
               0.95,
-              sum(rate(http_request_duration_seconds_bucket{namespace="app"}[2m])) by (le)
+              sum(rate(http_request_duration_seconds_bucket{namespace="shop"}[2m])) by (le)
             ) > 0.5
           for: 1m
           labels:
             severity: warning
           annotations:
-            summary: "High P95 latency on aegis-app"
-            description: "P95 request latency is {{ $value | humanizeDuration }} (> 500ms)."
+            summary: "High P95 latency on NovaStore E-Commerce"
+            description: "NovaStore P95 latency is {{ $value | humanizeDuration }} (> 500ms)."
 
-        - alert: AegisReplicasDegraded
+        - alert: NovaStoreReplicasDegraded
           expr: |
-            count(kube_pod_status_ready{namespace="app", pod=~"aegis-app-.*", condition="true"} == 1) < 2
+            count(kube_pod_status_ready{namespace="shop", pod=~"novastore-shop-.*", condition="true"} == 1) < 2
           for: 30s
           labels:
             severity: warning
           annotations:
-            summary: "aegis-app has fewer than 2 ready replicas"
-            description: "Only {{ $value }} ready replicas of aegis-app in namespace app."
+            summary: "NovaStore has fewer than 2 ready replicas"
+            description: "Only {{ $value }} ready replicas of novastore-shop in namespace shop."
 
         - alert: AegisNodeNotReady
           expr: |

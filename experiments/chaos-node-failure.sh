@@ -5,14 +5,13 @@ NODE_CONTAINER="k3d-aegis-agent-0"
 DURATION="${DURATION:-75s}"
 
 echo "=============================================="
-echo " Experiment #3: Node Failure Chaos Test"
+echo " Experiment #3: Node Failure Chaos Test (NovaStore)"
 echo " Target node: ${NODE_CONTAINER}"
 echo "=============================================="
 
-# Ensure node is running before starting
 docker start "${NODE_CONTAINER}" >/dev/null 2>&1 || true
 
-echo "==> Starting background k6 load (${DURATION})..."
+echo "==> Starting background k6 load against NovaStore (${DURATION})..."
 k6 run -e DURATION="${DURATION}" -e VUS=8 experiments/load-test.js > /tmp/aegis-k6-node.log 2>&1 &
 K6_PID=$!
 
@@ -21,14 +20,12 @@ STOP_TS=$(date +%s)
 echo "==> [CHAOS] Killing worker node '${NODE_CONTAINER}' (docker stop)..."
 docker stop "${NODE_CONTAINER}" >/dev/null
 
-echo "==> Waiting for Kubernetes to detect NotReady node and verify service availability..."
-NODE_DETECTED=0
+echo "==> Waiting for Kubernetes to detect NotReady node and verify NovaStore availability..."
 while true; do
   STATUS=$(kubectl get node "${NODE_CONTAINER}" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || echo "Unknown")
   if [ "${STATUS}" != "True" ]; then
     DETECT_TS=$(date +%s)
     echo "==> Node '${NODE_CONTAINER}' marked Ready=${STATUS} in $((DETECT_TS - STOP_TS))s"
-    NODE_DETECTED=1
     break
   fi
   if [ $(( $(date +%s) - STOP_TS )) -gt 60 ]; then
@@ -38,16 +35,15 @@ while true; do
   sleep 2
 done
 
-# Verify HTTP service remains reachable via remaining healthy node(s)
-if curl -sf http://localhost:8080/health >/dev/null 2>&1; then
-  echo "==> Service http://localhost:8080/health stayed AVAILABLE during node failure!"
+if curl -sf -H "Host: shop.aegis.localhost" http://127.0.0.1:8080/health >/dev/null 2>&1; then
+  echo "==> NovaStore stayed AVAILABLE during node failure!"
 else
-  echo "==> Service briefly degraded; waiting for recovery..."
-  until curl -sf http://localhost:8080/health >/dev/null 2>&1; do
+  echo "==> NovaStore briefly degraded; waiting for recovery..."
+  until curl -sf -H "Host: shop.aegis.localhost" http://127.0.0.1:8080/health >/dev/null 2>&1; do
     sleep 1
   done
   RECOVER_TS=$(date +%s)
-  echo "==> Service recovered in $((RECOVER_TS - STOP_TS))s"
+  echo "==> NovaStore recovered in $((RECOVER_TS - STOP_TS))s"
 fi
 
 echo "==> Waiting for k6 load test to finish..."

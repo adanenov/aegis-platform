@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import ssl
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -15,6 +16,7 @@ PROMETHEUS_URL = (
 )
 ARGOCD_HEALTH_URL = "http://argocd-server.argocd.svc.cluster.local/healthz"
 MINIO_HEALTH_URL = "http://aegis-minio:9000/minio/health/live"
+SHOP_BASE_URL = "http://novastore-shop.shop.svc.cluster.local"
 
 K8S_SA_TOKEN = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
 K8S_SA_CA = Path("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
@@ -81,6 +83,10 @@ def _collect_platform_status_sync() -> dict[str, Any]:
     prom_ok = _http_ok(f"{PROMETHEUS_URL}/-/healthy")
     argocd_ok = _http_ok(ARGOCD_HEALTH_URL)
     minio_ok = _http_ok(MINIO_HEALTH_URL)
+    shop_ok = _http_ok(f"{SHOP_BASE_URL}/ready")
+
+    target_ns = "shop" if shop_ok else "app"
+    target_pod_regex = "novastore-shop-.*" if shop_ok else "aegis-app-.*"
 
     ready_nodes = None
     ready_replicas = None
@@ -93,25 +99,28 @@ def _collect_platform_status_sync() -> dict[str, Any]:
             'sum(kube_node_status_condition{condition="Ready", status="true"})'
         )
         ready_replicas = _prom_query(
-            'count(kube_pod_status_ready{namespace="app", '
-            'pod=~"aegis-app-.*", condition="true"} == 1)'
+            f'count(kube_pod_status_ready{{namespace="{target_ns}", '
+            f'pod=~"{target_pod_regex}", condition="true"}} == 1)'
         )
         err_val = _prom_query(
-            '100 * (sum(rate(http_requests_total{namespace="app", status=~"5.."}[1m])) '
-            'or vector(0)) '
-            '/ clamp_min(sum(rate(http_requests_total{namespace="app"}[1m])), 0.001)'
+            f'100 * (sum(rate(http_requests_total{{namespace="{target_ns}", status=~"5.."}}[1m])) '
+            "or vector(0)) "
+            f'/ clamp_min(sum(rate(http_requests_total{{namespace="{target_ns}"}}[1m])), 0.001)'
         )
         if err_val is not None:
             error_rate_pct = round(err_val, 2)
 
         lat_val = _prom_query(
             "histogram_quantile(0.95, "
-            'sum(rate(http_request_duration_seconds_bucket{namespace="app"}[2m])) by (le))'
+            f'sum(rate(http_request_duration_seconds_bucket{{namespace="{target_ns}"}}[2m])) '
+            "by (le))"
         )
         if lat_val is not None:
             p95_latency_ms = round(lat_val * 1000.0, 2)
 
-        rps_val = _prom_query('sum(rate(http_requests_total{namespace="app"}[1m]))')
+        rps_val = _prom_query(
+            f'sum(rate(http_requests_total{{namespace="{target_ns}"}}[1m]))'
+        )
         if rps_val is not None:
             rps = round(rps_val, 2)
 
@@ -122,7 +131,12 @@ def _collect_platform_status_sync() -> dict[str, Any]:
             "hostname": settings.HOSTNAME,
             "fault_rate": settings.FAULT_RATE,
         },
+        "target_workload": {
+            "name": "NovaStore E-Commerce" if shop_ok else "Aegis Platform",
+            "namespace": target_ns,
+        },
         "services": {
+            "shop": "online" if shop_ok else "offline",
             "postgres": "online" if db_ok else "offline",
             "prometheus": "online" if prom_ok else "offline",
             "argocd": "online" if argocd_ok else "offline",
@@ -168,12 +182,23 @@ def _collect_sre_telemetry_sync() -> dict[str, Any]:
         for item in schedules_raw.get("items", [])
     ]
 
-    # 2. Argo Rollouts & AnalysisRuns (Canary history)
-    rollout_raw = _k8s_get_json("/apis/argoproj.io/v1alpha1/namespaces/app/rollouts/aegis-app")
+    # 2. Argo Rollouts & AnalysisRuns (prefer managed shop workload, fallback to app)
+    rollout_raw = _k8s_get_json(
+        "/apis/argoproj.io/v1alpha1/namespaces/shop/rollouts/novastore-shop"
+    )
+    runs_ns = "shop"
+    if not rollout_raw:
+        rollout_raw = _k8s_get_json(
+            "/apis/argoproj.io/v1alpha1/namespaces/app/rollouts/aegis-app"
+        )
+        runs_ns = "app"
+
     rollout_info = None
     if rollout_raw:
         st = rollout_raw.get("status", {})
         rollout_info = {
+            "name": rollout_raw.get("metadata", {}).get("name", ""),
+            "namespace": runs_ns,
             "phase": st.get("phase", "Unknown"),
             "replicas": st.get("replicas", 0),
             "ready_replicas": st.get("readyReplicas", 0),
@@ -181,7 +206,7 @@ def _collect_sre_telemetry_sync() -> dict[str, Any]:
             "message": st.get("message", ""),
         }
 
-    runs_raw = _k8s_get_json("/apis/argoproj.io/v1alpha1/namespaces/app/analysisruns") or {}
+    runs_raw = _k8s_get_json(f"/apis/argoproj.io/v1alpha1/namespaces/{runs_ns}/analysisruns") or {}
     analysis_runs = []
     for item in runs_raw.get("items", []):
         meta = item.get("metadata", {})
@@ -225,9 +250,23 @@ def _collect_sre_telemetry_sync() -> dict[str, Any]:
     }
 
 
+def _probe_shop_traffic_sync(count: int = 10) -> dict[str, Any]:
+    start = time.perf_counter()
+    ok = 0
+    for _ in range(count):
+        if _http_ok(f"{SHOP_BASE_URL}/api/products", timeout=2.0):
+            ok += 1
+    elapsed_ms = round((time.perf_counter() - start) * 1000)
+    return {"target": "NovaStore E-Commerce", "total": count, "ok": ok, "elapsed_ms": elapsed_ms}
+
+
 async def collect_platform_status() -> dict[str, Any]:
     return await asyncio.to_thread(_collect_platform_status_sync)
 
 
 async def collect_sre_telemetry() -> dict[str, Any]:
     return await asyncio.to_thread(_collect_sre_telemetry_sync)
+
+
+async def probe_shop_traffic(count: int = 10) -> dict[str, Any]:
+    return await asyncio.to_thread(_probe_shop_traffic_sync, count)

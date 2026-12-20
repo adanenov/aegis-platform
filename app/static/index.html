@@ -762,6 +762,26 @@
       </div>
 
       <div class="services-grid">
+        <article class="svc-card" style="border-color: rgba(56, 189, 248, 0.35);">
+          <div class="svc-top">
+            <div class="svc-title-wrap">
+              <div class="svc-icon" style="background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.3); color: var(--ok);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+              </div>
+              <div>
+                <h3 class="svc-name">NovaStore (Клиентский проект)</h3>
+                <span class="svc-cat">Обслуживаемый E-Commerce · namespace: shop</span>
+              </div>
+            </div>
+            <span class="status-badge info" id="st-shop"><span class="status-dot"></span>...</span>
+          </div>
+          <p class="svc-desc">Интернет-магазин электроники с базой заказов PostgreSQL 16, Canary-доставкой, HPA (2→5) и бэкапами Velero.</p>
+          <div class="svc-footer">
+            <div class="cred-box">Managed Workload · PVC 1Gi</div>
+            <a class="btn btn-primary" data-subdomain="shop" href="#" target="_blank">Открыть магазин</a>
+          </div>
+        </article>
+
         <article class="svc-card">
           <div class="svc-top">
             <div class="svc-title-wrap">
@@ -1274,6 +1294,7 @@
         document.getElementById("meta-version").textContent = data.app.version;
         document.getElementById("meta-pod").textContent = data.app.hostname;
 
+        setBadge("st-shop", data.services.shop);
         setBadge("st-argocd", data.services.argocd);
         setBadge("st-prometheus", data.services.prometheus);
         setBadge("st-grafana", data.services.prometheus);
@@ -1315,17 +1336,17 @@
     }
 
     async function runTrafficBurst() {
-      showToast("Отправка 10 тестовых запросов к API...");
-      const start = performance.now();
-      let okCount = 0;
-      await Promise.all(
-        Array.from({ length: 10 }, () =>
-          fetch("/api/items").then((r) => { if (r.ok) okCount++; }).catch(() => {})
-        )
-      );
-      const elapsed = Math.round(performance.now() - start);
-      showToast(`Готово: ${okCount}/10 OK за ${elapsed} мс (метрики отправлены в Prometheus)`);
-      setTimeout(() => loadPlatformStatus(false), 1200);
+      showToast("Отправка 10 тестовых запросов к NovaStore API...");
+      try {
+        const res = await fetch("/api/platform/test-shop", { method: "POST" });
+        if (res.ok) {
+          const r = await res.json();
+          showToast(`NovaStore: ${r.ok}/${r.total} OK за ${r.elapsed_ms} мс (метрики в Prometheus)`);
+          setTimeout(() => loadPlatformStatus(false), 1200);
+          return;
+        }
+      } catch {}
+      showToast("Не удалось достучаться до NovaStore");
     }
 
     function setFilter(sev, btn) {

@@ -14,7 +14,11 @@ from src.config import settings
 from src.database import check_db_connection, get_db, init_db
 from src.metrics import AUTO_INCIDENTS_TOTAL, PrometheusMiddleware, metrics_response
 from src.models import IncidentItem
-from src.platform_status import collect_platform_status, collect_sre_telemetry
+from src.platform_status import (
+    collect_platform_status,
+    collect_sre_telemetry,
+    probe_shop_traffic,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -115,6 +119,11 @@ async def platform_status():
 @app.get("/api/platform/sre")
 async def platform_sre():
     return await collect_sre_telemetry()
+
+
+@app.post("/api/platform/test-shop")
+async def test_shop_traffic():
+    return await probe_shop_traffic(10)
 
 
 @app.get("/api/items", response_model=list[IncidentOut])

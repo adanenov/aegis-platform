@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
+.PHONY: help check-tools app-venv app-lint app-test shop-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status shop-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -23,8 +23,12 @@ app-venv: ## Создать virtualenv и установить зависимо�
 app-lint: ## Проверить код приложения линтером ruff
 	cd app && .venv/bin/ruff check src tests
 
-app-test: ## Запустить unit-тесты приложения (pytest)
+app-test: ## Запустить unit-тесты Aegis Portal и NovaStore (pytest)
 	cd app && .venv/bin/pytest -v
+	cd services/shop && ../../app/.venv/bin/pytest -v
+
+shop-test: ## Запустить линтер и тесты клиента NovaStore
+	cd services/shop && ../../app/.venv/bin/ruff check src tests && ../../app/.venv/bin/pytest -v
 
 app-up: ## Запустить приложение + PostgreSQL локально через Docker Compose
 	cd app && docker compose up --build -d
@@ -59,16 +63,23 @@ infra-down: ## Полностью удалить инфраструктуру (O
 	-k3d cluster delete $(CLUSTER_NAME)
 	-docker network rm $(DOCKER_NET)
 
-gitops-bootstrap: ## Подключить приложение в ArgoCD (GitOps auto-sync)
+gitops-bootstrap: ## Подключить Aegis Portal и клиентский магазин NovaStore в ArgoCD
 	kubectl apply -f gitops/argocd-app.yaml
-	@echo "ArgoCD Application 'aegis-app' применено. Проверь статус: make app-status"
+	kubectl apply -f gitops/argocd-shop.yaml
+	@echo "ArgoCD Applications 'aegis-app' и 'novastore-shop' применены!"
 
-app-status: ## Показать статус Rollout, подов, Ingress и AnalysisRun в namespace app
-	@echo "=== ArgoCD Application ==="
-	@kubectl -n argocd get application aegis-app 2>/dev/null || true
+app-status: ## Показать статус Aegis Portal и NovaStore в кластере
+	@echo "=== ArgoCD Applications ==="
+	@kubectl -n argocd get applications 2>/dev/null || true
 	@echo ""
-	@echo "=== Rollout & Pods (namespace: app) ==="
-	@kubectl -n app get rollout,pods,svc,ingress,analysisrun -o wide 2>/dev/null || true
+	@echo "=== Aegis Portal (namespace: app) ==="
+	@kubectl -n app get rollout,pods,svc,ingress -o wide 2>/dev/null || true
+	@echo ""
+	@echo "=== NovaStore E-Commerce (namespace: shop) ==="
+	@kubectl -n shop get rollout,pods,hpa,svc,ingress,analysisrun -o wide 2>/dev/null || true
+
+shop-status: ## Показать статус только клиентского магазина NovaStore (namespace: shop)
+	@kubectl -n shop get rollout,pods,hpa,pdb,netpol,svc,ingress,analysisrun -o wide 2>/dev/null || true
 
 obs-apply: ## Применить алерты Prometheus, дашборд Grafana и расписание бэкапов Velero
 	kubectl apply -f monitoring/prometheus-rules.yaml
@@ -95,12 +106,13 @@ chaos-rollback: ## Эксперимент #4: багованный Canary-рел
 	bash experiments/chaos-canary-rollback.sh
 
 portal-urls: ## Показать прямые Ingress-адреса всех сервисов платформы (port-forward не нужен)
-	@echo "=== Aegis Platform Ingress URLs ==="
-	@echo "  Aegis Portal: http://aegis.localhost:8080"
-	@echo "  ArgoCD:       http://argocd.aegis.localhost:8080"
-	@echo "  Grafana:      http://grafana.aegis.localhost:8080"
-	@echo "  Prometheus:   http://prometheus.aegis.localhost:8080"
-	@echo "  MinIO (S3):   http://s3.aegis.localhost:9001"
+	@echo "=== Aegis Platform & Managed Workload URLs ==="
+	@echo "  NovaStore (Shop): http://shop.aegis.localhost:8080"
+	@echo "  Aegis Portal:     http://aegis.localhost:8080"
+	@echo "  ArgoCD:           http://argocd.aegis.localhost:8080"
+	@echo "  Grafana:          http://grafana.aegis.localhost:8080"
+	@echo "  Prometheus:       http://prometheus.aegis.localhost:8080"
+	@echo "  MinIO (S3):       http://s3.aegis.localhost:9001"
 	@echo ""
 	@echo "ArgoCD admin password:"
 	@kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d; echo ""

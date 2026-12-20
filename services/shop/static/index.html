@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaStore — Интернет-магазин электроники</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: #eff6ff;
+      --ok: #16a34a;
+      --ok-soft: #f0fdf4;
+      --err: #dc2626;
+      --err-soft: #fef2f2;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+    }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+    }
+    .chip strong { color: var(--text); }
+    .chip.ok { background: var(--ok-soft); border-color: #bbf7d0; color: var(--ok); }
+    .portal-link {
+      text-decoration: none;
+      color: var(--brand);
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--brand-soft);
+    }
+    .portal-link:hover { background: #dbeafe; }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 28px 24px 56px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb 65%, #4f46e5);
+      color: #fff;
+      border-radius: 18px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+    .hero h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.02em; }
+    .hero p { margin: 6px 0 0; color: #dbeafe; font-size: 0.95rem; max-width: 600px; }
+    .hero-stat {
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+      padding: 14px 20px;
+      border-radius: 14px;
+      text-align: right;
+    }
+    .hero-stat .num { font-size: 1.55rem; font-weight: 800; }
+    .hero-stat .lbl { font-size: 0.8rem; color: #dbeafe; }
+
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0 0 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+      margin-bottom: 34px;
+    }
+    .product-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .p-top { display: flex; justify-content: space-between; align-items: center; }
+    .p-cat { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .p-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .p-name { font-size: 1.06rem; font-weight: 700; margin: 4px 0 4px; }
+    .p-specs { font-size: 0.84rem; color: var(--muted); margin: 0; }
+    .p-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      gap: 10px;
+    }
+    .price { font-size: 1.2rem; font-weight: 800; color: var(--text); }
+    .btn {
+      background: var(--brand);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--brand-hover); }
+    .btn-outline {
+      background: transparent;
+      color: var(--err);
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .customer-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .customer-bar label { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+    .customer-bar input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      min-width: 240px;
+    }
+
+    .orders-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 12px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .paid-tag {
+      background: var(--ok-soft);
+      color: var(--ok);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .error-box {
+      display: none;
+      background: var(--err-soft);
+      border: 1px solid #fca5a5;
+      color: var(--err);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">N</div>
+        NovaStore
+      </div>
+      <div class="header-meta">
+        <span class="chip">v<strong id="ver">...</strong></span>
+        <span class="chip">Pod: <strong id="pod">...</strong></span>
+        <span class="chip ok" id="db-chip">PostgreSQL: connected</span>
+        <a class="portal-link" id="aegis-portal-link" href="http://aegis.localhost:8080" target="_blank">Aegis DevOps Portal →</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero">
+      <div>
+        <h1>NovaStore — Магазин электроники</h1>
+        <p>Клиентский e-commerce сервис с хранением заказов в PostgreSQL, работающий под управлением DevOps-платформы Aegis (Canary, HPA, Prometheus, Velero DR).</p>
+      </div>
+      <div class="hero-stat">
+        <div class="num" id="orders-total-sum">0 ₸</div>
+        <div class="lbl" id="orders-total-cnt">0 заказов в базе</div>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box"></div>
+
+    <div class="customer-bar">
+      <label for="customer-name">Покупатель для быстрого заказа:</label>
+      <input id="customer-name" type="text" value="Абай Д." placeholder="Имя покупателя" />
+    </div>
+
+    <h2 class="section-title">Каталог товаров</h2>
+    <div id="catalog-grid" class="grid">Загрузка каталога...</div>
+
+    <h2 class="section-title">Оформленные заказы (PostgreSQL)</h2>
+    <div class="orders-card">
+      <table>
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Покупатель</th>
+            <th>Товар</th>
+            <th>Сумма</th>
+            <th>Статус</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="orders-body">
+          <tr><td colspan="6" style="color: var(--muted)">Загрузка заказов...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let toastTimer = null;
+
+    function fmtKzt(val) {
+      return new Intl.NumberFormat("ru-RU").format(val) + " ₸";
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("error-box");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+
+    function clearError() {
+      document.getElementById("error-box").style.display = "none";
+    }
+
+    async function loadMeta() {
+      const proto = window.location.protocol === "https:" ? "https:" : "http:";
+      const port = window.location.port ? `:${window.location.port}` : "";
+      document.getElementById("aegis-portal-link").href = `${proto}//aegis.localhost${port}`;
+
+      try {
+        const h = await fetch("/health").then((r) => r.json());
+        document.getElementById("ver").textContent = h.version;
+        document.getElementById("pod").textContent = h.hostname;
+      } catch {}
+      try {
+        const r = await fetch("/ready");
+        const chip = document.getElementById("db-chip");
+        chip.textContent = r.ok ? "PostgreSQL: connected" : "PostgreSQL: error";
+        chip.className = "chip " + (r.ok ? "ok" : "");
+      } catch {}
+    }
+
+    async function loadCatalog() {
+      clearError();
+      try {
+        const res = await fetch("/api/products");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const products = await res.json();
+        document.getElementById("catalog-grid").innerHTML = products.map((p) => `
+          <article class="product-card">
+            <div>
+              <div class="p-top">
+                <span class="p-cat">${p.category}</span>
+                <span class="p-badge">${p.badge}</span>
+              </div>
+              <div class="p-name">${p.name}</div>
+              <p class="p-specs">${p.specs}</p>
+            </div>
+            <div class="p-foot">
+              <span class="price">${fmtKzt(p.price_kzt)}</span>
+              <button class="btn" onclick="placeOrder('${p.sku}', '${p.name}')">Купить в 1 клик</button>
+            </div>
+          </article>
+        `).join("");
+      } catch (err) {
+        showError("Сервис каталога временно недоступен: " + err.message);
+      }
+    }
+
+    async function loadOrders() {
+      try {
+        const res = await fetch("/api/orders");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const orders = await res.json();
+
+        const sum = orders.reduce((acc, o) => acc + o.total_kzt, 0);
+        document.getElementById("orders-total-sum").textContent = fmtKzt(sum);
+        document.getElementById("orders-total-cnt").textContent = `${orders.length} заказов в PostgreSQL`;
+
+        const body = document.getElementById("orders-body");
+        if (!orders.length) {
+          body.innerHTML = '<tr><td colspan="6" style="color: var(--muted)">Заказов пока нет — оформите первый товар из каталога выше!</td></tr>';
+          return;
+        }
+        body.innerHTML = orders.map((o) => `
+          <tr>
+            <td><strong>#${o.id}</strong></td>
+            <td>${escapeHtml(o.customer_name)}</td>
+            <td>${escapeHtml(o.product_name)}</td>
+            <td><strong>${fmtKzt(o.total_kzt)}</strong></td>
+            <td><span class="paid-tag">${o.status}</span></td>
+            <td><button class="btn-outline" onclick="cancelOrder(${o.id})">Отменить</button></td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        showError("Ошибка загрузки заказов: " + err.message);
+      }
+    }
+
+    async function placeOrder(sku, name) {
+      const customer = (document.getElementById("customer-name").value || "").trim() || "Клиент NovaStore";
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customer_name: customer, product_sku: sku, quantity: 1 })
+      });
+      if (!res.ok) {
+        showError(`Ошибка оформления заказа: HTTP ${res.status}`);
+        return;
+      }
+      showToast(`Заказ оформлен и сохранён в PostgreSQL: ${name}`);
+      loadOrders();
+    }
+
+    async function cancelOrder(id) {
+      await fetch(`/api/orders/${id}`, { method: "DELETE" });
+      showToast(`Заказ #${id} отменён`);
+      loadOrders();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    loadMeta();
+    loadCatalog();
+    loadOrders();
+  </script>
+</body>
+</html>

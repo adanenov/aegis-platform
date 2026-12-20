@@ -9,10 +9,13 @@ export const options = {
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
+const BASE_URL = __ENV.BASE_URL || "http://127.0.0.1:8080";
+const HOST_HEADER = __ENV.HOST_HEADER || "shop.aegis.localhost";
 
 export default function () {
-  const res = http.get(`${BASE_URL}/api/items`);
+  const res = http.get(`${BASE_URL}/api/products`, {
+    headers: { Host: HOST_HEADER },
+  });
   check(res, {
     "status is 200": (r) => r.status === 200,
   });
