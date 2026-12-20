@@ -37,6 +37,15 @@
 - [x] Сценарий 4: Деплой багованной версии (Canary Auto-Rollback за 45 сек, 85.27% успешных запросов)
 - [x] Сценарий 5: Удаление namespace `app` + БД и восстановление из MinIO (RTO = 85 сек)
 
+## Production-апгрейды (выполнено)
+- [x] Единый **Aegis Control Portal (IDP)** с 3 вкладками и живым опросом Prometheus/ArgoCD/MinIO/PostgreSQL
+- [x] **Traefik Ingress (`*.aegis.localhost`)** для Portal, ArgoCD, Grafana и Prometheus (без `port-forward`)
+- [x] **Least-privilege Kubernetes RBAC** и живая вкладка **SRE** (реальные бэкапы Velero, `AnalysisRuns`, алерты Prometheus)
+- [x] **Kubernetes Hardening:** HPA (2→5), PDB, PostgreSQL `NetworkPolicy`, `SecurityContext` (`readOnlyRootFilesystem`), `tolerationSeconds: 30`
+- [x] **DevSecOps CI:** Trivy Secret & IaC Misconfig scan + `helm lint` в GitHub Actions
+- [x] **Alertmanager → Incident Management Webhook** (`/api/alerts/webhook`): автосоздание и автозакрытие инцидентов в PostgreSQL
+- [x] Продуктовый `README.md` с CI-бейджем и `LICENSE` (MIT)
+
 ## Этап 6. Пояснительная записка и защита
 - [ ] Архитектурные схемы и таблицы «До / После» (DORA, RTO, RPO, MTTR)
 - [ ] Резервное видео-демо (2 минуты)

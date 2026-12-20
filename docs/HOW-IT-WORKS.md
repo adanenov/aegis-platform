@@ -1,64 +1,52 @@
-# Как устроена и работает Aegis Platform (Шпаргалка к защите)
+# Как устроена и работает Aegis Platform (Актуальная шпаргалка к защите)
 
 ## 1. Общая картина простыми словами
 
-Ты построил **мини-продакшн DevOps-платформу** целиком на одном ноутбуке. Она состоит из **4 слоёв**, которые напрямую закрывают 3 части названия твоего диплома:
+Ты построил **полноценную production-grade DevOps-платформу (Internal Developer Platform)** на одном ноутбуке. Она состоит из **4 слоёв**, которые напрямую закрывают 3 части названия твоего диплома:
 
 1. **Автоматизация инфраструктуры (IaC — `infra/`):**
-   - `k3d` создал внутри Docker **3 виртуальных сервера (ноды)** Kubernetes: 1 управляющий (`server-0`) и 2 рабочих (`agent-0`, `agent-1`).
-   - `OpenTofu` (форк Terraform) автоматически поднял локальное S3-хранилище **MinIO** и установил в кластер все платформенные сервисы через Helm (**ArgoCD**, **Argo Rollouts**, **Prometheus + Grafana**, **Velero**).
-   - Вместо 2 часов ручной настройки по инструкциям всё поднимается одной командой `make infra-up`.
+   - `k3d` создаёт внутри Docker **3 виртуальных сервера (ноды)** Kubernetes: 1 управляющий (`server-0`) и 2 рабочих (`agent-0`, `agent-1`).
+   - `OpenTofu` автоматически поднимает локальное S3-хранилище **MinIO**, маршрутизацию **Traefik Ingress** (`*.aegis.localhost`) и все платформенные сервисы через Helm (**ArgoCD**, **Argo Rollouts**, **Prometheus + Grafana + Alertmanager**, **Velero**).
+   - Вся инфраструктура поднимается одной командой `make infra-up`.
 
-2. **Само приложение (`app/` + `gitops/`):**
-   - Веб-сервис **Aegis Tracker** (FastAPI + PostgreSQL) работает в кластере сразу в **2 копиях (подах)** на разных нодах.
-   - У него есть:
-     - `/health` — Kubernetes проверяет «жив ли контейнер» (если завис — перезапустит);
-     - `/ready` — Kubernetes проверяет «есть ли связь с PostgreSQL» (если БД упала — трафик на под не пустит);
-     - `/metrics` — отдаёт счётчики запросов, ошибок и времени ответа для Prometheus.
+2. **Aegis Control Portal + Incident Management (`app/` + `gitops/`):**
+   - Единый веб-портал на `http://aegis.localhost:8080` (FastAPI + PostgreSQL 16) с 3 вкладками:
+     - **Обзор платформы:** живая телеметрия из Prometheus, статусы всех сервисов и прямые ссылки на них.
+     - **Трекер инцидентов (мини-PagerDuty):** принимает вебхуки от **Prometheus Alertmanager** (`/api/alerts/webhook`), автоматически создаёт инциденты `[AUTO]` при сбое и сам закрывает их при восстановлении (`resolved`).
+     - **SRE & Восстановление:** через read-only Kubernetes **RBAC** (`ServiceAccount` + `ClusterRole`) в реальном времени показывает список бэкапов **Velero**, историю Canary-проверок **Argo Rollouts** и активные алерты **Prometheus**.
+   - **Hardening в Kubernetes:** `HPA` (масштабирование 2→5 подов), `PDB` (`minAvailable: 1`), `NetworkPolicy` (доступ к PostgreSQL `:5432` только от `aegis-app`), `SecurityContext` (`runAsNonRoot`, `readOnlyRootFilesystem: true`, `drop: ALL`), быстрый failover (`tolerationSeconds: 30`).
 
-3. **Непрерывная доставка (CI/CD + GitOps — `.github/workflows/ci.yml` + `gitops/`):**
-   - **GitHub Actions (CI):** при каждом `git push` в папку `app/` сам запускает линтер `ruff`, тесты `pytest`, собирает Docker-образ, сканирует его на уязвимости (**Trivy**), загружает в **GHCR** (`ghcr.io/adanenov/aegis-app`) и **сам меняет версию образа** в `gitops/charts/aegis-app/values.yaml`.
-   - **ArgoCD (GitOps):** постоянно смотрит в твой GitHub-репозиторий. Как только `values.yaml` изменился — ArgoCD сам применяет изменения в кластере. Если кто-то руками удалит сервис в кластере, `selfHeal: true` вернёт его обратно.
-   - **Argo Rollouts (Canary + Auto-Rollback):** обновляет приложение не «всё сразу», а плавно: сначала выкатывает 1 новую реплику (50% трафика), ждёт 20 секунд и спрашивает у **Prometheus**, не вырос ли процент 5xx ошибок. Если ошибок >= 5% — **сам откатывает назад**.
+3. **Непрерывная доставка и DevSecOps (`.github/workflows/ci.yml` + `gitops/`):**
+   - **GitHub Actions (CI):** запускает `ruff`, `pytest` (8 тестов), `helm lint`, скан секретов и IaC (`Trivy fs`), сборку Docker-образа, скан образа (`Trivy image`), загрузку в **GHCR** и автоматическое обновление тега в `gitops/charts/aegis-app/values.yaml`.
+   - **ArgoCD (GitOps):** синхронизирует кластер с GitHub (`autoSync` + `selfHeal: true`).
+   - **Argo Rollouts (Canary + Auto-Rollback):** выкатывает 50% трафика, ждёт 20 сек и проверяет 5xx в Prometheus; если >= 5% — сам откатывает релиз назад.
 
 4. **Наблюдаемость и восстановление после сбоев (`monitoring/` + `dr/`):**
-   - **Prometheus** каждые 10 секунд забирает `/metrics` с подов приложения и метрики с нод.
-   - **Grafana** рисует дашборд **Aegis Platform — Service & Reliability Overview** (загружен автоматически как ConfigMap, без ручного импорта).
-   - **Velero + MinIO:** раз в 6 часов (или по команде `make backup`) копирует весь `namespace app` вместе с диском (PVC) PostgreSQL в S3-бакет `velero-backups`. Команда `make restore` восстанавливает всё после полного удаления.
+   - **Prometheus** каждые 10 сек забирает `/metrics` и проверяет 4 правила алертов (`AegisHighErrorRate`, `AegisHighLatencyP95`, `AegisReplicasDegraded`, `AegisNodeNotReady`).
+   - **Alertmanager** шлёт вебхуки в `/api/alerts/webhook` (автоинциденты) и поддерживает уведомления в Telegram.
+   - **Grafana** автоматически загружает дашборд **Aegis Platform — Service & Reliability Overview** из ConfigMap.
+   - **Velero + MinIO:** раз в 6 часов (или по `make backup`) сохраняет `namespace app` и том PostgreSQL в S3-бакет `velero-backups`; `make restore` восстанавливает всё после полного удаления.
 
 ---
 
-## 2. Какие 4 окна открыть и что там показывать
+## 2. Прямые адреса всех сервисов (Traefik Ingress, без `port-forward`)
 
-| № | Сервис | Как открыть | Что там видно |
+| № | Сервис | Адрес | Что показывать на защите |
 |---|---|---|---|
-| 1 | **Приложение (сайт)** | Просто открой `http://localhost:8080` | `Version` (хэш коммита), `Pod` (имя пода — меняется при F5), `DB: connected`, записи из PostgreSQL |
-| 2 | **ArgoCD (GitOps)** | `kubectl -n argocd port-forward svc/argocd-server 8081:80` → `http://localhost:8081` (логин `admin`, пароль через `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' \| base64 -d; echo`) | Живая схема всех ресурсов кластера (`Rollout`, `Pod`, `Postgres`, `Service`, `Ingress`), статус `Synced` и `Healthy` |
-| 3 | **Grafana (Мониторинг)** | `kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80` → `http://localhost:3000` (`admin` / `aegisgrafana123`) | Дашборд `Aegis Platform — Service & Reliability Overview`: RPS, 5xx %, Latency P95, CPU/RAM, число нод и реплик |
-| 4 | **MinIO (S3 бэкапы)** | Просто открой `http://localhost:9001` (`aegisadmin` / `aegisminio123`) | Бакет `velero-backups` — там физически лежат архивы бэкапов Kubernetes и PostgreSQL |
+| 1 | **Aegis Control Portal** | `http://aegis.localhost:8080` | Главный экран IDP: живые KPI, 6 сервисов, автоинциденты, живые таблицы Velero и Rollouts |
+| 2 | **ArgoCD (GitOps)** | `http://argocd.aegis.localhost:8080` (`admin`) | Живое дерево ресурсов кластера, статус `Synced / Healthy` и история откатов |
+| 3 | **Grafana** | `http://grafana.aegis.localhost:8080` (`admin`) | Графики RPS, 5xx %, Latency P95, CPU/RAM подов и нод |
+| 4 | **Prometheus** | `http://prometheus.aegis.localhost:8080` | PromQL-запросы и правила алертов |
+| 5 | **MinIO (S3)** | `http://s3.aegis.localhost:9001` (`aegisadmin`) | Бакет `velero-backups` с реальными файлами бэкапов |
+
+*(Пароль ArgoCD и список URL всегда можно вывести командой `make portal-urls`.)*
 
 ---
 
-## 3. Что происходит в каждом сценарии (пошагово)
+## 3. Подтверждённые замеры (для 3-й главы и презентации)
 
-### Сценарий А: Обычное обновление сайта (CI/CD + GitOps)
-1. Ты правишь код или дизайн в `app/static/index.html` и делаешь `git push`.
-2. GitHub Actions за ~89 сек прогоняет `ruff` → `pytest` → собирает Docker-образ → сканирует `Trivy` → пушит в GHCR → коммитит новый тег в `gitops/charts/aegis-app/values.yaml`.
-3. ArgoCD видит новый коммит и запускает обновление в Kubernetes.
-4. Argo Rollouts выкатывает Canary-под, проверяет в Prometheus, что 5xx = 0%, и завершает выкатку без простоя.
-5. Ты нажимаешь F5 на `http://localhost:8080` — там уже новый дизайн и новый `Version`.
-
-### Сценарий Б: Задеплоили баг (`make chaos-rollback`)
-1. Выкатывается версия с `FAULT_RATE=0.8` (80% запросов падают с ошибкой 500).
-2. Под нагрузкой `k6` эти 500-е попадают в `/metrics` → их забирает Prometheus.
-3. Argo Rollouts запускает `AnalysisRun` (`aegis-error-rate-check`), видит ошибку > 5%, **прерывает релиз за 45 сек** и возвращает трафик на старую стабильную версию.
-
-### Сценарий В: Сгорел сервер / нода (`make chaos-node`)
-1. `docker stop k3d-aegis-agent-0` жёстко выключает 1 из 3 нод кластера.
-2. За **47 сек** Kubernetes помечает ноду `NotReady`.
-3. После таймаута эвакуации Kubernetes сам пересоздаёт потерянные поды на оставшихся здоровых нодах (полное автовосстановление за **408 сек** без участия человека).
-
-### Сценарий Г: Всё удалили — восстановление БД (`make backup` → `make restore`)
-1. `make backup` сохраняет все манифесты `namespace app` и файлы БД PostgreSQL в MinIO (`velero-backups`).
-2. `make restore` полностью удаляет `namespace app` (и сайт, и БД исчезают), затем Velero скачивает бэкап из MinIO, поднимает PostgreSQL с теми же данными и запускает `aegis-app`.
-3. Итог: полное восстановление (**RTO**) за **85 секунд**, все записи в БД целы.
+- **IaC с нуля (`make infra-up`):** 493 сек (~8.2 мин), повторно 106 сек.
+- **CI/CD Lead Time (GitHub Actions + Trivy + GHCR + GitOps):** 89 сек.
+- **Canary Auto-Rollback (`make chaos-rollback`):** 45 сек, 85.27% запросов не пострадали.
+- **Отказ ноды (`make chaos-node`):** детекция 47 сек, полное автовосстановление 408 сек (с `tolerationSeconds: 30` — ускоренный failover для stateless-подов).
+- **Disaster Recovery (`make restore`):** **RTO = 85 сек**, 100% сохранность данных PostgreSQL.
