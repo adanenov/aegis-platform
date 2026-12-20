@@ -93,3 +93,14 @@ def test_platform_status_endpoint(client: TestClient, monkeypatch):
     assert body["app"]["version"] == "1.0.0-test"
     assert body["services"]["postgres"] == "online"
     assert "metrics" in body
+
+
+def test_platform_sre_endpoint(client: TestClient, monkeypatch):
+    monkeypatch.setattr("src.platform_status._k8s_get_json", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("src.platform_status._http_json", lambda *_args, **_kwargs: None)
+    res = client.get("/api/platform/sre")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["backups"] == []
+    assert body["analysis_runs"] == []
+    assert body["alerts"] == []

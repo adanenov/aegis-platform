@@ -24,6 +24,7 @@ spec:
       labels:
         app: aegis-app
     spec:
+      serviceAccountName: aegis-app
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

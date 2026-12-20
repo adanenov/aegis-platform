@@ -569,6 +569,46 @@
       color: var(--accent);
     }
 
+    /* Data Tables (SRE live views) */
+    .table-wrap { overflow-x: auto; }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    table.data-table th {
+      text-align: left;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.data-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: middle;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+    .alert-ok-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--ok-soft);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      color: #bbf7d0;
+      font-size: 0.88rem;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -727,9 +767,7 @@
           </div>
           <p class="svc-desc">Декларативная синхронизация кластера с Git-репозиторием, автоисправление дрейфа и история Canary-релизов.</p>
           <div class="svc-footer">
-            <div class="cred-box">
-              Учётка: <button class="copy-chip" onclick="copyText('admin', 'Логин ArgoCD')">admin</button>
-            </div>
+            <div class="cred-box">Namespace: <code>argocd</code> · RBAC</div>
             <a class="btn btn-primary" data-subdomain="argocd" href="#" target="_blank">Консоль GitOps</a>
           </div>
         </article>
@@ -749,10 +787,7 @@
           </div>
           <p class="svc-desc">Визуализация RPS, ошибок 5xx, задержки P95, загрузки CPU/RAM и состояния всех узлов Kubernetes.</p>
           <div class="svc-footer">
-            <div class="cred-box">
-              <button class="copy-chip" onclick="copyText('admin', 'Логин Grafana')">admin</button>
-              <button class="copy-chip" onclick="copyText('aegisgrafana123', 'Пароль Grafana')">пароль</button>
-            </div>
+            <div class="cred-box">Provisioned Dashboards</div>
             <a class="btn btn-primary" data-subdomain="grafana" href="#" target="_blank">Дашборды</a>
           </div>
         </article>
@@ -772,10 +807,7 @@
           </div>
           <p class="svc-desc">Изолированное S3-хранилище бэкапов Kubernetes и томов PostgreSQL для аварийного восстановления (DR).</p>
           <div class="svc-footer">
-            <div class="cred-box">
-              <button class="copy-chip" onclick="copyText('aegisadmin', 'Логин MinIO')">aegisadmin</button>
-              <button class="copy-chip" onclick="copyText('aegisminio123', 'Пароль MinIO')">пароль</button>
-            </div>
+            <div class="cred-box">Bucket: <code>velero-backups</code></div>
             <a class="btn btn-primary" data-subdomain="s3" data-port="9001" href="#" target="_blank">Хранилище S3</a>
           </div>
         </article>
@@ -813,9 +845,9 @@
             </div>
             <span class="status-badge info" id="st-postgres"><span class="status-dot"></span>...</span>
           </div>
-          <p class="svc-desc">Постоянное хранилище бизнес-данных с регулярным резервным копированием Velero и подтверждённым RTO 85 сек.</p>
+          <p class="svc-desc">Постоянное хранилище бизнес-данных с регулярным резервным копированием Velero в S3 и восстановлением томов.</p>
           <div class="svc-footer">
-            <div class="cred-box">RPO: 6 ч / по запросу</div>
+            <div class="cred-box">PVC 1Gi · Velero Protected</div>
             <button class="btn btn-secondary" onclick="switchTab('tracker')">Открыть данные</button>
           </div>
         </article>
@@ -930,54 +962,85 @@
     <section id="view-sre" class="hidden">
       <div class="page-header">
         <div>
-          <h1 class="page-title">SRE, Отказоустойчивость и DORA-метрики</h1>
-          <p class="page-desc">Подтверждённые экспериментальные показатели платформы и сценарии проверки отказоустойчивости.</p>
+          <h1 class="page-title">SRE, Отказоустойчивость и Резервное копирование</h1>
+          <p class="page-desc">Живые данные из Kubernetes API (Velero, Argo Rollouts) и Prometheus Alerting в реальном времени.</p>
         </div>
         <div class="header-actions">
-          <button class="btn btn-primary" onclick="runTrafficBurst()">Прогнать тест нагрузки (10 req)</button>
+          <button class="btn btn-secondary" onclick="runTrafficBurst()">Тест трафика (10 req)</button>
+          <button class="btn btn-primary" onclick="loadSreTelemetry(true)">Обновить SRE-данные</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Argo Rollout Status</div>
+          <div class="kpi-value ok" id="sre-rollout-phase">—</div>
+          <div class="kpi-sub" id="sre-rollout-sub">Чтение состояния кластера...</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Алерты Prometheus</div>
+          <div class="kpi-value ok" id="sre-alerts-count">0</div>
+          <div class="kpi-sub" id="sre-alerts-sub">Активных инцидентов</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Резервные копии (Velero)</div>
+          <div class="kpi-value ok" id="sre-backups-count">0</div>
+          <div class="kpi-sub" id="sre-schedule-sub">Расписание: —</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Canary AnalysisRuns</div>
+          <div class="kpi-value" style="color: var(--accent)" id="sre-runs-count">0</div>
+          <div class="kpi-sub" id="sre-runs-sub">Автоматические проверки релизов</div>
         </div>
       </div>
 
       <div class="section-head">
-        <h2 class="section-title">Сравнение «До» (ручная эксплуатация) vs «После» (Aegis Platform)</h2>
+        <h2 class="section-title">Активные алерты Prometheus</h2>
       </div>
-      <div class="compare-grid">
-        <div class="compare-card">
-          <div class="compare-head">
-            <span class="compare-title">Развёртывание среды (IaC)</span>
-            <span class="compare-gain">в 9× быстрее</span>
-          </div>
-          <div class="compare-val">493 сек</div>
-          <div class="compare-before">Было вручную: 60–90 мин · Повторно: 106 сек</div>
-        </div>
-        <div class="compare-card">
-          <div class="compare-head">
-            <span class="compare-title">CI/CD Lead Time</span>
-            <span class="compare-gain">в 18× быстрее</span>
-          </div>
-          <div class="compare-val">89 сек</div>
-          <div class="compare-before">Было вручную: 30–45 мин · Тесты + Trivy + GitOps</div>
-        </div>
-        <div class="compare-card">
-          <div class="compare-head">
-            <span class="compare-title">Canary Auto-Rollback</span>
-            <span class="compare-gain">85.3% без сбоя</span>
-          </div>
-          <div class="compare-val">45 сек</div>
-          <div class="compare-before">Было вручную: 15–30 мин · Откат по Prometheus 5xx</div>
-        </div>
-        <div class="compare-card">
-          <div class="compare-head">
-            <span class="compare-title">Disaster Recovery (RTO)</span>
-            <span class="compare-gain">в 30× быстрее</span>
-          </div>
-          <div class="compare-val">85 сек</div>
-          <div class="compare-before">Было вручную: 40–120 мин · Полный restore БД из S3</div>
-        </div>
+      <div class="panel" id="sre-alerts-box">
+        <div class="alert-ok-box">Загрузка статуса алертов...</div>
       </div>
 
       <div class="section-head">
-        <h2 class="section-title">Runbook-команды для демонстрации и проверки</h2>
+        <h2 class="section-title">Резервные копии Velero (MinIO S3)</h2>
+      </div>
+      <div class="panel table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Имя бэкапа</th>
+              <th>Статус</th>
+              <th>Создан</th>
+              <th>Ошибки / Предупр.</th>
+            </tr>
+          </thead>
+          <tbody id="sre-backups-body">
+            <tr><td colspan="4" style="color: var(--muted)">Загрузка списка бэкапов...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">История Canary-проверок (Argo Rollouts)</h2>
+      </div>
+      <div class="panel table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>AnalysisRun</th>
+              <th>Результат</th>
+              <th>Время</th>
+              <th>Детали</th>
+            </tr>
+          </thead>
+          <tbody id="sre-runs-body">
+            <tr><td colspan="4" style="color: var(--muted)">Загрузка истории релизов...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">Операционные Runbooks</h2>
       </div>
       <div class="runbook-grid">
         <div class="runbook-card">
@@ -992,8 +1055,8 @@
         </div>
         <div class="runbook-card">
           <div>
-            <strong>Аварийное восстановление (DR Test)</strong>
-            <p class="svc-desc" style="margin-top:6px">Удаляет namespace и БД, затем восстанавливает всё из последнего бэкапа с замером RTO.</p>
+            <strong>Аварийное восстановление (DR)</strong>
+            <p class="svc-desc" style="margin-top:6px">Пересоздаёт namespace и восстанавливает данные БД из последнего бэкапа с замером RTO.</p>
           </div>
           <div class="runbook-cmd">
             <span>make restore</span>
@@ -1002,8 +1065,8 @@
         </div>
         <div class="runbook-card">
           <div>
-            <strong>Chaos: дефектный Canary-релиз</strong>
-            <p class="svc-desc" style="margin-top:6px">Выкатывает релиз с 80% ошибок 500 и проверяет автоматический откат Argo Rollouts.</p>
+            <strong>Проверка Canary Auto-Rollback</strong>
+            <p class="svc-desc" style="margin-top:6px">Инъекция 5xx-ошибок в Canary-ревизию для верификации автоотката по Prometheus.</p>
           </div>
           <div class="runbook-cmd">
             <span>make chaos-rollback</span>
@@ -1012,8 +1075,8 @@
         </div>
         <div class="runbook-card">
           <div>
-            <strong>Chaos: отказ узла кластера</strong>
-            <p class="svc-desc" style="margin-top:6px">Останавливает worker-ноду под нагрузкой k6 и проверяет самовосстановление Kubernetes.</p>
+            <strong>Проверка отказа узла (Node Chaos)</strong>
+            <p class="svc-desc" style="margin-top:6px">Изоляция worker-ноды под нагрузкой k6 для контроля самовосстановления Kubernetes.</p>
           </div>
           <div class="runbook-cmd">
             <span>make chaos-node</span>
@@ -1065,6 +1128,122 @@
         document.getElementById(`tab-${t}`).classList.toggle("active", t === name);
       });
       if (name === "tracker") loadItems();
+      if (name === "sre") loadSreTelemetry(false);
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      try {
+        return new Date(iso).toLocaleString("ru-RU");
+      } catch {
+        return iso;
+      }
+    }
+
+    function phaseBadge(phase) {
+      const p = (phase || "Unknown").toLowerCase();
+      const cls = ["completed", "successful", "healthy", "enabled"].includes(p)
+        ? "online"
+        : ["failed", "degraded", "partiallyfailed", "firing"].includes(p)
+          ? "offline"
+          : "info";
+      return `<span class="status-badge ${cls}"><span class="status-dot"></span>${escapeHtml(phase || "Unknown")}</span>`;
+    }
+
+    async function loadSreTelemetry(manual = false) {
+      try {
+        const res = await fetch("/api/platform/sre");
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // Rollout status
+        const rEl = document.getElementById("sre-rollout-phase");
+        const rSub = document.getElementById("sre-rollout-sub");
+        if (data.rollout) {
+          rEl.textContent = data.rollout.phase;
+          rEl.className = "kpi-value " + (data.rollout.phase === "Healthy" ? "ok" : "warn");
+          rSub.textContent = `${data.rollout.ready_replicas}/${data.rollout.replicas} реплик готово`;
+        } else {
+          rEl.textContent = data.in_cluster ? "N/A" : "Local";
+          rSub.textContent = data.in_cluster ? "Rollout не найден" : "Вне кластера Kubernetes";
+        }
+
+        // Prometheus Alerts
+        const alerts = data.alerts || [];
+        const aCnt = document.getElementById("sre-alerts-count");
+        aCnt.textContent = alerts.length;
+        aCnt.className = "kpi-value " + (alerts.length > 0 ? "err" : "ok");
+        document.getElementById("sre-alerts-sub").textContent =
+          alerts.length > 0 ? "Требуют внимания дежурного" : "Все SLO в норме";
+
+        const alertsBox = document.getElementById("sre-alerts-box");
+        if (!alerts.length) {
+          alertsBox.innerHTML =
+            '<div class="alert-ok-box">Активных алертов Prometheus нет — все показатели SLA/SLO в пределах нормы.</div>';
+        } else {
+          alertsBox.innerHTML = `
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Alert</th><th>Уровень</th><th>Статус</th><th>Описание</th></tr></thead>
+                <tbody>
+                  ${alerts.map((a) => `
+                    <tr>
+                      <td class="mono">${escapeHtml(a.name)}</td>
+                      <td><span class="sev-tag ${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td>
+                      <td>${phaseBadge(a.state)}</td>
+                      <td>${escapeHtml(a.summary || "—")}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>`;
+        }
+
+        // Velero Backups & Schedule
+        const backups = data.backups || [];
+        document.getElementById("sre-backups-count").textContent = backups.length;
+        const sched = (data.schedules || [])[0];
+        document.getElementById("sre-schedule-sub").textContent = sched
+          ? `Cron: ${sched.schedule} (${sched.phase})`
+          : "Расписание не найдено";
+
+        const bBody = document.getElementById("sre-backups-body");
+        if (!backups.length) {
+          bBody.innerHTML = '<tr><td colspan="4" style="color: var(--muted)">Бэкапы Velero пока отсутствуют.</td></tr>';
+        } else {
+          bBody.innerHTML = backups.map((b) => `
+            <tr>
+              <td class="mono">${escapeHtml(b.name)}</td>
+              <td>${phaseBadge(b.phase)}</td>
+              <td>${fmtTime(b.created_at)}</td>
+              <td>${b.errors} / ${b.warnings}</td>
+            </tr>
+          `).join("");
+        }
+
+        // Argo Rollouts AnalysisRuns
+        const runs = data.analysis_runs || [];
+        const okRuns = runs.filter((r) => r.phase === "Successful").length;
+        const failRuns = runs.filter((r) => r.phase === "Failed").length;
+        document.getElementById("sre-runs-count").textContent = runs.length;
+        document.getElementById("sre-runs-sub").textContent = `Успешно: ${okRuns} · Откачено: ${failRuns}`;
+
+        const rBody = document.getElementById("sre-runs-body");
+        if (!runs.length) {
+          rBody.innerHTML = '<tr><td colspan="4" style="color: var(--muted)">История Canary-проверок пока пуста.</td></tr>';
+        } else {
+          rBody.innerHTML = runs.map((r) => `
+            <tr>
+              <td class="mono">${escapeHtml(r.name)}</td>
+              <td>${phaseBadge(r.phase)}</td>
+              <td>${fmtTime(r.created_at)}</td>
+              <td>${escapeHtml(r.message || (r.phase === "Successful" ? "5xx < 5% (проверка пройдена)" : "—"))}</td>
+            </tr>
+          `).join("");
+        }
+
+        if (manual) showToast("SRE-данные из кластера обновлены");
+      } catch {}
     }
 
     function setBadge(id, state) {

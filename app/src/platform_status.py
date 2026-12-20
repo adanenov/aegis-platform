@@ -1,7 +1,10 @@
 import asyncio
 import json
+import os
+import ssl
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 from src.config import settings
@@ -13,6 +16,9 @@ PROMETHEUS_URL = (
 ARGOCD_HEALTH_URL = "http://argocd-server.argocd.svc.cluster.local/healthz"
 MINIO_HEALTH_URL = "http://aegis-minio:9000/minio/health/live"
 
+K8S_SA_TOKEN = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+K8S_SA_CA = Path("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
+
 
 def _http_ok(url: str, timeout: float = 1.5) -> bool:
     try:
@@ -23,20 +29,50 @@ def _http_ok(url: str, timeout: float = 1.5) -> bool:
         return False
 
 
-def _prom_query(expr: str, timeout: float = 1.5) -> float | None:
+def _http_json(url: str, timeout: float = 2.0) -> dict[str, Any] | None:
     try:
-        qs = urllib.parse.urlencode({"query": expr})
-        url = f"{PROMETHEUS_URL}/api/v1/query?{qs}"
         with urllib.request.urlopen(url, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        result = payload.get("data", {}).get("result", [])
-        if not result:
-            return None
-        val = float(result[0]["value"][1])
-        if val != val:  # NaN check
-            return None
-        return val
+            return json.loads(resp.read().decode("utf-8"))
     except Exception:
+        return None
+
+
+def _k8s_get_json(path: str, timeout: float = 2.0) -> dict[str, Any] | None:
+    if not K8S_SA_TOKEN.exists():
+        return None
+    host = os.getenv("KUBERNETES_SERVICE_HOST")
+    port = os.getenv("KUBERNETES_SERVICE_PORT", "443")
+    if not host:
+        return None
+
+    try:
+        token = K8S_SA_TOKEN.read_text(encoding="utf-8").strip()
+        ctx = ssl.create_default_context(
+            cafile=str(K8S_SA_CA) if K8S_SA_CA.exists() else None
+        )
+        url = f"https://{host}:{port}{path}"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _prom_query(expr: str, timeout: float = 1.5) -> float | None:
+    qs = urllib.parse.urlencode({"query": expr})
+    payload = _http_json(f"{PROMETHEUS_URL}/api/v1/query?{qs}", timeout=timeout)
+    if not payload:
+        return None
+    result = payload.get("data", {}).get("result", [])
+    if not result:
+        return None
+    try:
+        val = float(result[0]["value"][1])
+        return None if val != val else val
+    except (KeyError, IndexError, TypeError, ValueError):
         return None
 
 
@@ -102,5 +138,96 @@ def _collect_platform_status_sync() -> dict[str, Any]:
     }
 
 
+def _collect_sre_telemetry_sync() -> dict[str, Any]:
+    # 1. Velero Backups & Schedules
+    backups_raw = _k8s_get_json("/apis/velero.io/v1/namespaces/velero/backups") or {}
+    backups = []
+    for item in backups_raw.get("items", []):
+        meta = item.get("metadata", {})
+        st = item.get("status", {})
+        backups.append(
+            {
+                "name": meta.get("name", ""),
+                "phase": st.get("phase", "Unknown"),
+                "created_at": meta.get("creationTimestamp", ""),
+                "completed_at": st.get("completionTimestamp", ""),
+                "errors": st.get("errors", 0),
+                "warnings": st.get("warnings", 0),
+            }
+        )
+    backups.sort(key=lambda b: b["created_at"], reverse=True)
+
+    schedules_raw = _k8s_get_json("/apis/velero.io/v1/namespaces/velero/schedules") or {}
+    schedules = [
+        {
+            "name": item.get("metadata", {}).get("name", ""),
+            "schedule": item.get("spec", {}).get("schedule", ""),
+            "last_backup": item.get("status", {}).get("lastBackup", ""),
+            "phase": item.get("status", {}).get("phase", "Enabled"),
+        }
+        for item in schedules_raw.get("items", [])
+    ]
+
+    # 2. Argo Rollouts & AnalysisRuns (Canary history)
+    rollout_raw = _k8s_get_json("/apis/argoproj.io/v1alpha1/namespaces/app/rollouts/aegis-app")
+    rollout_info = None
+    if rollout_raw:
+        st = rollout_raw.get("status", {})
+        rollout_info = {
+            "phase": st.get("phase", "Unknown"),
+            "replicas": st.get("replicas", 0),
+            "ready_replicas": st.get("readyReplicas", 0),
+            "updated_replicas": st.get("updatedReplicas", 0),
+            "message": st.get("message", ""),
+        }
+
+    runs_raw = _k8s_get_json("/apis/argoproj.io/v1alpha1/namespaces/app/analysisruns") or {}
+    analysis_runs = []
+    for item in runs_raw.get("items", []):
+        meta = item.get("metadata", {})
+        st = item.get("status", {})
+        analysis_runs.append(
+            {
+                "name": meta.get("name", ""),
+                "phase": st.get("phase", "Unknown"),
+                "created_at": meta.get("creationTimestamp", ""),
+                "message": st.get("message", ""),
+            }
+        )
+    analysis_runs.sort(key=lambda r: r["created_at"], reverse=True)
+
+    # 3. Live Prometheus Alerts
+    alerts_raw = _http_json(f"{PROMETHEUS_URL}/api/v1/alerts") or {}
+    alerts = []
+    for alert in alerts_raw.get("data", {}).get("alerts", []):
+        labels = alert.get("labels", {})
+        ann = alert.get("annotations", {})
+        alertname = labels.get("alertname", "")
+        if alertname == "Watchdog":
+            continue
+        alerts.append(
+            {
+                "name": alertname,
+                "state": alert.get("state", "unknown"),
+                "severity": labels.get("severity", "info"),
+                "summary": ann.get("summary") or ann.get("description") or "",
+                "active_at": alert.get("activeAt", ""),
+            }
+        )
+
+    return {
+        "in_cluster": K8S_SA_TOKEN.exists(),
+        "rollout": rollout_info,
+        "backups": backups[:10],
+        "schedules": schedules,
+        "analysis_runs": analysis_runs[:10],
+        "alerts": alerts,
+    }
+
+
 async def collect_platform_status() -> dict[str, Any]:
     return await asyncio.to_thread(_collect_platform_status_sync)
+
+
+async def collect_sre_telemetry() -> dict[str, Any]:
+    return await asyncio.to_thread(_collect_sre_telemetry_sync)
