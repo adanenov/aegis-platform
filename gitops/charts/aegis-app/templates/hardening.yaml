@@ -1,0 +1,53 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aegis-app
+  labels:
+    app: aegis-app
+spec:
+  scaleTargetRef:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
+    name: aegis-app
+  minReplicas: {{ .Values.replicaCount }}
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aegis-app
+  labels:
+    app: aegis-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: aegis-app
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-postgres-only
+  labels:
+    app: aegis-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: aegis-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: aegis-app
+      ports:
+        - protocol: TCP
+          port: 5432

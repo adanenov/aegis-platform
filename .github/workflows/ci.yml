@@ -1,15 +1,19 @@
-name: CI/CD — Build, Scan & GitOps Deploy
+name: CI/CD — DevSecOps, Build & GitOps Deploy
 
 on:
   push:
     branches: [main]
     paths:
       - "app/**"
+      - "gitops/**"
+      - "infra/**"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "app/**"
+      - "gitops/**"
+      - "infra/**"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +25,31 @@ env:
   IMAGE_NAME: ${{ github.repository_owner }}/aegis-app
 
 jobs:
+  devsecops-checks:
+    name: DevSecOps — Secrets, IaC & Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint and render Helm chart
+        run: |
+          helm lint gitops/charts/aegis-app
+          helm template aegis-app gitops/charts/aegis-app >/dev/null
+
+      - name: Trivy Secret & IaC Misconfiguration Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "secret,misconfig"
+          format: "table"
+          exit-code: "0"
+          severity: "CRITICAL,HIGH"
+
   lint-and-test:
     name: Lint & Unit Tests
     runs-on: ubuntu-latest
@@ -49,7 +78,7 @@ jobs:
 
   build-scan-push:
     name: Build, Trivy Scan & Push to GHCR
-    needs: lint-and-test
+    needs: [devsecops-checks, lint-and-test]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
@@ -81,7 +110,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.short_sha }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
 
-      - name: Run Trivy vulnerability scanner
+      - name: Run Trivy image vulnerability scanner
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.short_sha }}"
