@@ -12,15 +12,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=1.0.0
 
-RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
+RUN groupadd --gid 10001 --system appgroup && useradd --uid 10001 --gid 10001 --system appuser
 
 WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY src ./src
 COPY static ./static
 
-RUN chown -R appuser:appgroup /app
-USER appuser
+RUN chown -R 10001:10001 /app
+USER 10001:10001
 
 EXPOSE 8000
 
