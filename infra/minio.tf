@@ -3,7 +3,7 @@ resource "docker_volume" "minio_data" {
 }
 
 resource "docker_image" "minio" {
-  name         = "minio/minio:RELEASE.2025-02-18T16-25-55Z"
+  name         = "pgsty/minio:latest"
   keep_locally = true
 }
 
@@ -39,27 +39,33 @@ resource "docker_container" "minio" {
   }
 }
 
-resource "docker_image" "minio_mc" {
-  name         = "minio/mc:RELEASE.2025-02-15T10-36-16Z"
+resource "docker_image" "aws_cli" {
+  name         = "amazon/aws-cli:latest"
   keep_locally = true
 }
 
 resource "docker_container" "minio_bucket_init" {
   name       = "aegis-minio-init"
-  image      = docker_image.minio_mc.image_id
+  image      = docker_image.aws_cli.image_id
   must_run   = false
   attach     = true
   logs       = true
   depends_on = [docker_container.minio]
 
+  env = [
+    "AWS_ACCESS_KEY_ID=${var.minio_root_user}",
+    "AWS_SECRET_ACCESS_KEY=${var.minio_root_password}",
+    "AWS_DEFAULT_REGION=us-east-1",
+  ]
+
   entrypoint = ["/bin/sh", "-c"]
   command = [
     <<-EOT
-      until mc alias set local http://aegis-minio:9000 ${var.minio_root_user} ${var.minio_root_password}; do
+      until aws --endpoint-url http://aegis-minio:9000 s3 ls >/dev/null 2>&1; do
         echo "Waiting for MinIO..."
         sleep 2
       done
-      mc mb --ignore-existing local/${var.velero_bucket}
+      aws --endpoint-url http://aegis-minio:9000 s3 mb s3://${var.velero_bucket} || true
       echo "Bucket ${var.velero_bucket} is ready."
     EOT
   ]
