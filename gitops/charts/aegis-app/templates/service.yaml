@@ -21,8 +21,20 @@ metadata:
   labels:
     app: aegis-app
 spec:
+  ingressClassName: traefik
   rules:
-    - http:
+    - host: aegis.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aegis-app
+                port:
+                  number: {{ .Values.service.port }}
+    - host: localhost
+      http:
         paths:
           - path: /
             pathType: Prefix

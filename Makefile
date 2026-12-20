@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-ports
+.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -94,15 +94,13 @@ chaos-node: ## Эксперимент #3: отказ worker-ноды k3d под 
 chaos-rollback: ## Эксперимент #4: багованный Canary-релиз -> автооткат по Prometheus
 	bash experiments/chaos-canary-rollback.sh
 
-portal-ports: ## Пробросить порты ArgoCD (:8081), Grafana (:3000) и Prometheus (:9090) для Control Portal
-	@echo "Открываю порты для Aegis Control Portal (нажми Ctrl+C чтобы остановить):"
-	@echo "  Portal:     http://localhost:8080"
-	@echo "  ArgoCD:     http://localhost:8081"
-	@echo "  Grafana:    http://localhost:3000"
-	@echo "  Prometheus: http://localhost:9090"
-	@echo "  MinIO (S3): http://localhost:9001"
-	@trap 'kill 0' INT TERM; \
-	kubectl -n argocd port-forward svc/argocd-server 8081:80 >/dev/null 2>&1 & \
-	kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80 >/dev/null 2>&1 & \
-	kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090 >/dev/null 2>&1 & \
-	wait
+portal-urls: ## Показать прямые Ingress-адреса всех сервисов платформы (port-forward не нужен)
+	@echo "=== Aegis Platform Ingress URLs ==="
+	@echo "  Aegis Portal: http://aegis.localhost:8080"
+	@echo "  ArgoCD:       http://argocd.aegis.localhost:8080"
+	@echo "  Grafana:      http://grafana.aegis.localhost:8080"
+	@echo "  Prometheus:   http://prometheus.aegis.localhost:8080"
+	@echo "  MinIO (S3):   http://s3.aegis.localhost:9001"
+	@echo ""
+	@echo "ArgoCD admin password:"
+	@kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d; echo ""

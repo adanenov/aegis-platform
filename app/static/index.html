@@ -730,7 +730,7 @@
             <div class="cred-box">
               Учётка: <button class="copy-chip" onclick="copyText('admin', 'Логин ArgoCD')">admin</button>
             </div>
-            <a class="btn btn-primary" data-port="8081" href="#" target="_blank">Консоль GitOps</a>
+            <a class="btn btn-primary" data-subdomain="argocd" href="#" target="_blank">Консоль GitOps</a>
           </div>
         </article>
 
@@ -753,7 +753,7 @@
               <button class="copy-chip" onclick="copyText('admin', 'Логин Grafana')">admin</button>
               <button class="copy-chip" onclick="copyText('aegisgrafana123', 'Пароль Grafana')">пароль</button>
             </div>
-            <a class="btn btn-primary" data-port="3000" href="#" target="_blank">Дашборды</a>
+            <a class="btn btn-primary" data-subdomain="grafana" href="#" target="_blank">Дашборды</a>
           </div>
         </article>
 
@@ -776,7 +776,7 @@
               <button class="copy-chip" onclick="copyText('aegisadmin', 'Логин MinIO')">aegisadmin</button>
               <button class="copy-chip" onclick="copyText('aegisminio123', 'Пароль MinIO')">пароль</button>
             </div>
-            <a class="btn btn-primary" data-port="9001" href="#" target="_blank">Хранилище S3</a>
+            <a class="btn btn-primary" data-subdomain="s3" data-port="9001" href="#" target="_blank">Хранилище S3</a>
           </div>
         </article>
 
@@ -796,7 +796,7 @@
           <p class="svc-desc">Движок временных рядов: собирает метрики каждые 10 сек, вычисляет SLA и управляет автооткатом Rollouts.</p>
           <div class="svc-footer">
             <div class="cred-box">PromQL &amp; Alert Rules</div>
-            <a class="btn btn-secondary" data-port="9090" href="#" target="_blank">Открыть PromQL</a>
+            <a class="btn btn-secondary" data-subdomain="prometheus" href="#" target="_blank">Открыть PromQL</a>
           </div>
         </article>
 
@@ -1031,12 +1031,14 @@
     let activeFilter = "all";
     let toastTimer = null;
 
-    // Resolve service links dynamically using current hostname (works on localhost, LAN IP, or domain)
+    // Resolve service links via Traefik Ingress subdomains (*.aegis.localhost)
     function initDynamicLinks() {
-      const host = window.location.hostname || "localhost";
       const proto = window.location.protocol === "https:" ? "https:" : "http:";
-      document.querySelectorAll("a[data-port]").forEach((a) => {
-        a.href = `${proto}//${host}:${a.dataset.port}`;
+      const defaultPort = window.location.port ? `:${window.location.port}` : "";
+      document.querySelectorAll("a[data-subdomain]").forEach((a) => {
+        const sub = a.dataset.subdomain;
+        const port = a.dataset.port ? `:${a.dataset.port}` : defaultPort;
+        a.href = `${proto}//${sub}.aegis.localhost${port}`;
       });
     }
 
