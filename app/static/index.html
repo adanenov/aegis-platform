@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Platform — Service Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .badge strong { color: var(--text); }
+    .badge.ok strong { color: var(--ok); }
+    .badge.err strong { color: var(--err); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    form { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    input { flex: 1; min-width: 220px; }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-weight: 500;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    button.danger { color: var(--err); border-color: var(--err); }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .item:last-child { border-bottom: none; }
+    .sev {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      margin-right: 8px;
+      font-weight: 600;
+    }
+    .sev.info { background: #0284c733; color: var(--accent); }
+    .sev.warning { background: #f59e0b33; color: var(--warn); }
+    .sev.critical { background: #ef444433; color: var(--err); }
+    .resolved { text-decoration: line-through; color: var(--muted); }
+    .actions { display: flex; gap: 6px; }
+    .error-banner {
+      display: none;
+      background: #ef444422;
+      border: 1px solid var(--err);
+      color: #fecaca;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .links { font-size: 0.85rem; color: var(--muted); }
+    .links a { color: var(--accent); text-decoration: none; margin-right: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Aegis Platform — Tracker</h1>
+      <div class="badges">
+        <span class="badge">Version: <strong id="version">...</strong></span>
+        <span class="badge">Pod: <strong id="hostname">...</strong></span>
+        <span class="badge" id="db-badge">DB: <strong id="db-status">...</strong></span>
+        <span class="badge">Fault Rate: <strong id="fault-rate">0</strong></span>
+      </div>
+    </header>
+
+    <div id="error-banner" class="error-banner"></div>
+
+    <div class="card">
+      <form id="create-form">
+        <input id="title-input" type="text" placeholder="Описание события или задачи..." required />
+        <select id="severity-input">
+          <option value="info">info</option>
+          <option value="warning">warning</option>
+          <option value="critical">critical</option>
+        </select>
+        <button type="submit">Добавить</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div id="items-list">Загрузка...</div>
+    </div>
+
+    <div class="links">
+      Эндпоинты:
+      <a href="/health" target="_blank">/health</a>
+      <a href="/ready" target="_blank">/ready</a>
+      <a href="/metrics" target="_blank">/metrics</a>
+      <a href="/docs" target="_blank">/docs (Swagger)</a>
+    </div>
+  </div>
+
+  <script>
+    const errorBanner = document.getElementById("error-banner");
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+    function clearError() {
+      errorBanner.style.display = "none";
+    }
+
+    async function loadMeta() {
+      try {
+        const h = await fetch("/health").then(r => r.json());
+        document.getElementById("version").textContent = h.version;
+        document.getElementById("hostname").textContent = h.hostname;
+        document.getElementById("fault-rate").textContent = h.fault_rate;
+      } catch {}
+      try {
+        const res = await fetch("/ready");
+        const badge = document.getElementById("db-badge");
+        document.getElementById("db-status").textContent = res.ok ? "connected" : "error";
+        badge.className = "badge " + (res.ok ? "ok" : "err");
+      } catch {
+        document.getElementById("db-status").textContent = "unreachable";
+      }
+    }
+
+    async function loadItems() {
+      clearError();
+      const list = document.getElementById("items-list");
+      try {
+        const res = await fetch("/api/items");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const items = await res.json();
+        if (!items.length) {
+          list.innerHTML = '<div style="color: var(--muted)">Записей пока нет. Добавьте первую!</div>';
+          return;
+        }
+        list.innerHTML = items.map(item => `
+          <div class="item">
+            <div>
+              <span class="sev ${item.severity}">${item.severity}</span>
+              <span class="${item.status === 'resolved' ? 'resolved' : ''}">${item.title}</span>
+            </div>
+            <div class="actions">
+              <button class="secondary" onclick="toggleStatus(${item.id}, '${item.status === 'open' ? 'resolved' : 'open'}')">
+                ${item.status === 'open' ? 'Закрыть' : 'Открыть'}
+              </button>
+              <button class="secondary danger" onclick="deleteItem(${item.id})">Удалить</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        showError("Ошибка API: " + err.message);
+      }
+    }
+
+    document.getElementById("create-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("title-input").value.trim();
+      const severity = document.getElementById("severity-input").value;
+      if (!title) return;
+      const res = await fetch("/api/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, severity })
+      });
+      if (!res.ok) {
+        showError(`Ошибка создания: HTTP ${res.status}`);
+        return;
+      }
+      document.getElementById("title-input").value = "";
+      loadItems();
+    });
+
+    async function toggleStatus(id, status) {
+      await fetch(`/api/items/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      loadItems();
+    }
+
+    async function deleteItem(id) {
+      await fetch(`/api/items/${id}`, { method: "DELETE" });
+      loadItems();
+    }
+
+    loadMeta();
+    loadItems();
+  </script>
+</body>
+</html>

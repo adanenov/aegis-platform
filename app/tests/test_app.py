@@ -1,0 +1,85 @@
+import os
+
+# Use an isolated SQLite database for fast unit tests
+os.environ["DATABASE_URL"] = "sqlite:///./test_aegis.db"
+os.environ["APP_VERSION"] = "1.0.0-test"
+os.environ["FAULT_RATE"] = "0.0"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.config import settings
+from src.database import Base, engine
+from src.main import app
+
+
+@pytest.fixture(autouse=True)
+def reset_db():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    settings.FAULT_RATE = 0.0
+    settings.FAULT_LATENCY_MS = 0
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def test_health(client: TestClient):
+    res = client.get("/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["version"] == "1.0.0-test"
+
+
+def test_ready(client: TestClient):
+    res = client.get("/ready")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ready"
+
+
+def test_metrics_endpoint(client: TestClient):
+    client.get("/health")
+    res = client.get("/metrics")
+    assert res.status_code == 200
+    assert "http_requests_total" in res.text
+    assert "aegis_app_info" in res.text
+
+
+def test_crud_lifecycle(client: TestClient):
+    # Create
+    create_res = client.post(
+        "/api/items",
+        json={"title": "Verify Velero backup", "severity": "warning"},
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    item_id = created["id"]
+    assert created["status"] == "open"
+
+    # Read
+    list_res = client.get("/api/items")
+    assert list_res.status_code == 200
+    assert len(list_res.json()) == 1
+
+    # Update
+    patch_res = client.patch(f"/api/items/{item_id}", json={"status": "resolved"})
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "resolved"
+
+    # Delete
+    del_res = client.delete(f"/api/items/{item_id}")
+    assert del_res.status_code == 204
+    assert client.get("/api/items").json() == []
+
+
+def test_fault_injection(client: TestClient):
+    settings.FAULT_RATE = 1.0
+    res = client.get("/api/items")
+    assert res.status_code == 500
+    assert "Injected fault" in res.json()["detail"]

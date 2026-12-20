@@ -3,15 +3,15 @@
 ## Этап 0. Подготовка окружения и трекера
 - [x] Создать структуру репозитория `aegis-platform`
 - [x] Добавить `README.md`, `ROADMAP.md`, `.gitignore`, `Makefile`
-- [ ] Установить CLI-инструменты на Arch Linux (`kubectl`, `helm`, `k3d`, `opentofu`, `trivy`, `k6`, `github-cli`)
-- [ ] Создать репозиторий на GitHub и настроить GitHub Projects (доску задач)
+- [x] Установить CLI-инструменты на Arch Linux (`kubectl`, `helm`, `k3d`, `opentofu`, `trivy`, `k6`, `github-cli`)
+- [x] Создать репозиторий на GitHub (`adanenov/aegis-platform`)
 
 ## Этап 1. Демо-приложение (FastAPI + PostgreSQL + Web UI)
-- [ ] CRUD API на FastAPI + подключение к PostgreSQL
-- [ ] Простой Web UI (отображение версии, `HOSTNAME` пода, записей из БД)
-- [ ] Эндпоинты `/health`, `/ready` и `/metrics` (Prometheus)
-- [ ] Управляемый режим симуляции сбоев (`FAULT_RATE`) для демонстрации автоотката
-- [ ] Unit-тесты (`pytest`), multi-stage `Dockerfile` (non-root) и локальный `docker-compose.yml`
+- [x] CRUD API на FastAPI + подключение к PostgreSQL
+- [x] Простой Web UI (отображение версии, `HOSTNAME` пода, записей из БД)
+- [x] Эндпоинты `/health`, `/ready` и `/metrics` (Prometheus)
+- [x] Управляемый режим симуляции сбоев (`FAULT_RATE`) для демонстрации автоотката
+- [x] Unit-тесты (`pytest`), multi-stage `Dockerfile` (non-root) и локальный `docker-compose.yml`
 
 ## Этап 2. Инфраструктура как код (IaC)
 - [ ] OpenTofu / Terraform конфигурация: Docker-сеть, MinIO (S3), 3-узловой кластер `k3d` (1 server + 2 agents)
