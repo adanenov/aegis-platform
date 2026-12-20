@@ -1,6 +1,8 @@
-.PHONY: help check-tools app-venv app-lint app-test app-up app-down
+.PHONY: help check-tools app-venv app-lint app-test app-up app-down infra-up infra-status infra-down
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
+CLUSTER_NAME   := aegis
+DOCKER_NET     := aegis-net
 
 help: ## Показать доступные команды
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -29,3 +31,30 @@ app-up: ## Запустить приложение + PostgreSQL локально
 
 app-down: ## Остановить локальный Docker Compose стенд
 	cd app && docker compose down -v
+
+infra-up: ## Поднять всю инфраструктуру с нуля (k3d + MinIO + ArgoCD + Monitoring + Velero)
+	@START_TS=$$(date +%s); \
+	echo "==> [1/3] Docker network $(DOCKER_NET)..."; \
+	docker network inspect $(DOCKER_NET) >/dev/null 2>&1 || docker network create $(DOCKER_NET); \
+	echo "==> [2/3] k3d cluster $(CLUSTER_NAME) (1 server + 2 agents)..."; \
+	k3d cluster list | grep -q "^$(CLUSTER_NAME) " || k3d cluster create --config infra/k3d-cluster.yaml; \
+	echo "==> [3/3] OpenTofu init & apply..."; \
+	cd infra && tofu init -upgrade && tofu apply -auto-approve; \
+	END_TS=$$(date +%s); \
+	echo ""; \
+	echo "=============================================="; \
+	echo " Aegis Platform поднята за $$((END_TS - START_TS)) сек."; \
+	echo "=============================================="; \
+	tofu output -raw access_instructions
+
+infra-status: ## Показать статус нод кластера и платформенных подов
+	@echo "=== Nodes ==="
+	@kubectl get nodes -o wide
+	@echo ""
+	@echo "=== Platform Pods ==="
+	@kubectl get pods -A | grep -E "NAMESPACE|argocd|argo-rollouts|monitoring|velero|app"
+
+infra-down: ## Полностью удалить инфраструктуру (OpenTofu destroy + k3d delete)
+	-cd infra && tofu destroy -auto-approve
+	-k3d cluster delete $(CLUSTER_NAME)
+	-docker network rm $(DOCKER_NET)

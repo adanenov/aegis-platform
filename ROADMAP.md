@@ -14,9 +14,9 @@
 - [x] Unit-тесты (`pytest`), multi-stage `Dockerfile` (non-root) и локальный `docker-compose.yml`
 
 ## Этап 2. Инфраструктура как код (IaC)
-- [ ] OpenTofu / Terraform конфигурация: Docker-сеть, MinIO (S3), 3-узловой кластер `k3d` (1 server + 2 agents)
-- [ ] Декларативная установка платформенного слоя (ArgoCD, Argo Rollouts, kube-prometheus-stack, Velero) через Helm
-- [ ] Команды `make infra-up` / `make infra-down` и замер времени развёртывания с нуля
+- [x] OpenTofu / Terraform конфигурация: Docker-сеть, MinIO (S3), 3-узловой кластер `k3d` (1 server + 2 agents)
+- [x] Декларативная установка платформенного слоя (ArgoCD, Argo Rollouts, kube-prometheus-stack, Velero) через Helm
+- [x] Команды `make infra-up` / `make infra-down` и замер времени развёртывания с нуля
 
 ## Этап 3. Непрерывная доставка (CI/CD + GitOps)
 - [ ] Helm-чарт приложения (`gitops/charts/app`) с PostgreSQL, Probes, Resource limits и `Rollout` (Argo Rollouts)
