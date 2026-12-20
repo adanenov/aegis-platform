@@ -146,11 +146,19 @@ resource "helm_release" "velero" {
   chart      = "velero"
   version    = "8.4.0"
   namespace  = kubernetes_namespace.platform["velero"].metadata[0].name
-  timeout    = 600
+  timeout    = 300
   depends_on = [docker_container.minio_bucket_init]
 
   values = [
     yamlencode({
+      upgradeCRDs = false
+      cleanUpCRDs = false
+      kubectl = {
+        image = {
+          repository = "registry.k8s.io/kubectl"
+          tag        = "v1.35.0"
+        }
+      }
       initContainers = [
         {
           name            = "velero-plugin-for-aws"
