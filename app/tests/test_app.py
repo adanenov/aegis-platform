@@ -154,3 +154,74 @@ def test_alertmanager_webhook_lifecycle(client: TestClient):
     assert r3.status_code == 200
     assert r3.json() == {"created": 0, "resolved": 1, "ignored": 0}
     assert client.get("/api/items").json()[0]["status"] == "resolved"
+
+
+def _demo_pod(pod_hash: str, fault: str) -> dict:
+    return {
+        "metadata": {
+            "name": f"novastore-shop-{pod_hash}-x",
+            "labels": {"rollouts-pod-template-hash": pod_hash},
+        },
+        "spec": {"containers": [{"env": [{"name": "FAULT_RATE", "value": fault}]}]},
+        "status": {"conditions": [{"type": "Ready", "status": "True"}]},
+    }
+
+
+def test_platform_demo_bad_canary(client: TestClient, monkeypatch):
+    def fake_k8s(path, *_args, **_kwargs):
+        if path.endswith("/rollouts/novastore-shop"):
+            return {"status": {"phase": "Degraded", "abort": True, "stableRS": "aaa",
+                               "currentPodHash": "bbb"}}
+        if path.endswith("/pods"):
+            return {"items": [_demo_pod("aaa", "0.0"), _demo_pod("bbb", "0.8")]}
+        if path.endswith("/analysisruns"):
+            return {"items": [{
+                "metadata": {"name": "run", "creationTimestamp": "2026-01-01T00:00:00Z",
+                             "labels": {"rollouts-pod-template-hash": "bbb"}},
+                "status": {"phase": "Failed", "metricResults": [
+                    {"name": "canary-traffic", "measurements": [{"phase": "Successful"}]},
+                    {"name": "error-rate-5xx", "measurements": [
+                        {"phase": "Failed", "value": "[]"},
+                        {"phase": "Failed", "value": "[0.74]"},
+                    ]},
+                ]},
+            }]}
+        if path.endswith("/backups"):
+            return {"items": [
+                {"metadata": {"name": "app-only", "creationTimestamp": "2026-01-03T00:00:00Z"},
+                 "spec": {"includedNamespaces": ["app"]}},
+                {"metadata": {"name": "shop-1", "creationTimestamp": "2026-01-02T00:00:00Z"},
+                 "spec": {"includedNamespaces": ["shop"]}, "status": {"phase": "Completed"}},
+            ]}
+        return {"items": []}
+
+    def row(pod_hash, code, rate):
+        return {"metric": {"pod": f"novastore-shop-{pod_hash}-x", "status": code},
+                "value": [0, str(rate)]}
+
+    monkeypatch.setattr("src.demo_status._k8s_get_json", fake_k8s)
+    monkeypatch.setattr("src.demo_status._http_ok", lambda *_a, **_k: True)
+    monkeypatch.setattr("src.demo_status._http_json", lambda *_a, **_k: [{"id": 1}])
+    monkeypatch.setattr(
+        "src.demo_status._prom_vector",
+        lambda *_a: [row("aaa", "200", 5), row("bbb", "200", 1), row("bbb", "500", 4)],
+    )
+
+    body = client.get("/api/platform/demo").json()
+    assert body["rollout"]["aborted"] is True
+    assert body["stable"]["error_rate_pct"] == 0.0
+    assert body["canary"]["error_rate_pct"] == 80.0
+    assert [m["value"] for m in body["analysis"]["measurements"]] == [None, 0.74]
+    assert body["backup"]["name"] == "shop-1"
+    assert body["restore"] is None
+    assert body["shop"]["orders"] == 1
+
+
+def test_platform_demo_outside_cluster(client: TestClient, monkeypatch):
+    monkeypatch.setattr("src.demo_status._k8s_get_json", lambda *_a, **_k: None)
+    monkeypatch.setattr("src.demo_status._http_json", lambda *_a, **_k: None)
+    monkeypatch.setattr("src.demo_status._http_ok", lambda *_a, **_k: False)
+    body = client.get("/api/platform/demo").json()
+    assert body["cluster_visible"] is False
+    assert body["rollout"] is None
+    assert body["shop"]["orders"] is None

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.config import settings
 from src.database import check_db_connection, get_db, init_db
+from src.demo_status import collect_demo_status
 from src.metrics import AUTO_INCIDENTS_TOTAL, PrometheusMiddleware, metrics_response
 from src.models import IncidentItem
 from src.platform_status import (
@@ -119,6 +120,11 @@ async def platform_status():
 @app.get("/api/platform/sre")
 async def platform_sre():
     return await collect_sre_telemetry()
+
+
+@app.get("/api/platform/demo")
+async def platform_demo():
+    return await collect_demo_status()
 
 
 @app.post("/api/platform/test-shop")

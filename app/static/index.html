@@ -96,8 +96,13 @@
       padding: 4px;
       border-radius: 11px;
       border: 1px solid var(--border);
+      max-width: 100%;
+      scrollbar-width: none;
+      overflow-x: auto;
     }
     .nav-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -139,7 +144,7 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--ok);
+      background: currentColor;
       animation: pulse 2s infinite;
     }
     @keyframes pulse {
@@ -619,6 +624,55 @@
       font-size: 0.88rem;
     }
 
+    /* Demo View */
+    .demo-verdict {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-left: 4px solid var(--muted);
+    }
+    .demo-verdict.ok { border-left-color: var(--ok); }
+    .demo-verdict.warn { border-left-color: var(--warn); }
+    .demo-verdict.err { border-left-color: var(--err); }
+    .demo-verdict-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .demo-verdict-sub { color: var(--text-secondary); margin-top: 2px; }
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .demo-grid .panel { margin-bottom: 0; }
+    .demo-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .demo-row + .demo-row { margin-top: 8px; }
+    .demo-row .k { color: var(--muted); font-size: 0.86rem; }
+    .demo-row .v { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .demo-big { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.03em; margin: 10px 0 2px; }
+    .demo-big.ok { color: var(--ok); }
+    .demo-big.err { color: var(--err); }
+    .demo-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+    .demo-check {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .demo-check.ok { border-color: var(--ok); }
+    .demo-check.err { border-color: var(--err); }
+    .demo-check .v { font-size: 1.3rem; font-weight: 700; }
+    .demo-log { max-height: 320px; overflow-y: auto; }
+    .demo-log-row {
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .demo-log-row:last-child { border-bottom: none; }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -680,10 +734,14 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           SRE &amp; Восстановление
         </button>
+        <button class="nav-btn" id="tab-demo" onclick="switchTab('demo')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          Демо
+        </button>
       </nav>
 
       <div class="env-status">
-        <span class="live-pill"><span class="pulse-dot"></span>Cluster Healthy</span>
+        <span class="live-pill" id="cluster-pill"><span class="pulse-dot"></span><span id="cluster-pill-text">Проверка кластера</span></span>
         <span class="meta-chip">v<strong id="meta-version">...</strong></span>
         <span class="meta-chip" title="Текущий Kubernetes Pod"><strong id="meta-pod">...</strong></span>
       </div>
@@ -1116,6 +1174,65 @@
         </div>
       </div>
     </section>
+
+    <!-- Demo: live canary rollback and disaster recovery -->
+    <section id="view-demo" class="hidden">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Демо: откат и восстановление NovaStore</h1>
+          <p class="page-desc">Обновляется каждые 2 секунды. Портал только читает кластер, сценарии запускаются из терминала.</p>
+        </div>
+      </div>
+
+      <div class="error-banner" id="demo-error"></div>
+
+      <div class="panel demo-verdict" id="demo-verdict">
+        <div>
+          <div class="demo-verdict-title" id="demo-title">Загрузка...</div>
+          <div class="demo-verdict-sub" id="demo-sub"></div>
+        </div>
+        <div id="demo-shop-badge"></div>
+      </div>
+
+      <div class="demo-grid">
+        <div class="panel" id="demo-stable"></div>
+        <div class="panel" id="demo-canary"></div>
+      </div>
+
+      <div class="panel" id="demo-analysis"></div>
+
+      <div class="demo-grid">
+        <div class="panel" id="demo-dr"></div>
+        <div class="panel">
+          <h2 class="section-title">Ход событий</h2>
+          <div class="demo-log" id="demo-log"></div>
+        </div>
+      </div>
+
+      <div class="runbook-grid">
+        <div class="runbook-card">
+          <strong>1. Выкатить сломанную версию</strong>
+          <div class="runbook-cmd">
+            <span>make chaos-rollback</span>
+            <button class="copy-chip" onclick="copyText('make chaos-rollback', 'Команда')">Copy</button>
+          </div>
+        </div>
+        <div class="runbook-card">
+          <strong>2. Сохранить магазин и заказы</strong>
+          <div class="runbook-cmd">
+            <span>make backup</span>
+            <button class="copy-chip" onclick="copyText('make backup', 'Команда')">Copy</button>
+          </div>
+        </div>
+        <div class="runbook-card">
+          <strong>3. Удалить магазин и восстановить</strong>
+          <div class="runbook-cmd">
+            <span>make restore</span>
+            <button class="copy-chip" onclick="copyText('make restore', 'Команда')">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="toast" class="toast"></div>
@@ -1154,12 +1271,13 @@
     }
 
     function switchTab(name) {
-      ["portal", "tracker", "sre"].forEach((t) => {
+      ["portal", "tracker", "sre", "demo"].forEach((t) => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== name);
         document.getElementById(`tab-${t}`).classList.toggle("active", t === name);
       });
       if (name === "tracker") loadItems();
       if (name === "sre") loadSreTelemetry(false);
+      if (name === "demo") loadDemo();
     }
 
     function fmtTime(iso) {
@@ -1302,6 +1420,11 @@
         setBadge("st-postgres", data.services.postgres);
 
         const m = data.metrics;
+        const clusterOk = m.ready_nodes !== null && m.ready_nodes >= 3;
+        document.getElementById("cluster-pill-text").textContent =
+          m.ready_nodes === null ? "Нет данных о нодах" : `Ноды: ${m.ready_nodes} из 3`;
+        document.getElementById("cluster-pill").style.cssText = clusterOk
+          ? "" : "background: var(--warn-soft); color: var(--warn); border-color: var(--warn)";
         const nodesEl = document.getElementById("kpi-nodes");
         if (m.ready_nodes !== null) {
           nodesEl.textContent = `${m.ready_nodes} / 3`;
@@ -1479,6 +1602,155 @@
       showToast("Запись удалена");
       loadItems();
     }
+
+    // ---- Demo tab ----
+    const DEMO_THRESHOLD_PCT = 5;
+    let demoBusy = false;
+    let demoPrev = null;
+    const demoLog = [];
+
+    function demoRow(k, v) {
+      return `<div class="demo-row"><span class="k">${k}</span><span class="v">${escapeHtml(String(v ?? "—"))}</span></div>`;
+    }
+
+    function demoVersionCard(title, v, emptyText) {
+      if (!v) return `<h2 class="section-title">${title}</h2><p class="svc-desc">${emptyText}</p>`;
+      const err = v.error_rate_pct;
+      const cls = err === null ? "" : err >= DEMO_THRESHOLD_PCT ? "err" : "ok";
+      return `
+        <h2 class="section-title">${title}</h2>
+        <div class="demo-big ${cls}">${err === null ? "нет запросов" : err.toFixed(1) + "%"}</div>
+        <div class="kpi-sub" style="margin:0 0 14px">ошибок 5xx за последнюю минуту</div>
+        ${demoRow("Версия", v.version || v.hash)}
+        ${demoRow("Готово подов", `${v.ready} из ${v.pods}`)}
+        ${demoRow("Нагрузка", `${v.rps} запр./с`)}`;
+    }
+
+    function demoVerdict(d) {
+      const restoring = d.restore && !d.restore.completed_at
+        && !["Failed", "FailedValidation"].includes(d.restore.phase);
+      if (!d.cluster_visible) return ["", "Нет связи с кластером", "Портал не получил данные из Kubernetes API"];
+      if (restoring) return ["warn", "Идёт восстановление", `Из бэкапа ${d.restore.backup}`];
+      if (!d.rollout) return ["err", "Магазин удалён", "В namespace shop нет приложения"];
+      if (d.rollout.aborted) return ["err", "Плохая версия откачена автоматически", "Покупателей обслуживает стабильная версия"];
+      if (d.rollout.in_progress && d.canary && d.analysis && d.analysis.hash === d.canary.hash && d.analysis.phase === "Inconclusive") {
+        return ["warn", "Выкатка остановлена: мало данных", "Prometheus не получил метрики новой версии, решение за инженером"];
+      }
+      if (d.rollout.in_progress) return ["warn", "Проверяется новая версия", "Часть запросов идёт на неё, Prometheus считает ошибки"];
+      if (!d.shop.online) return ["err", "Магазин недоступен", "Поды ещё не готовы принимать запросы"];
+      if (d.rollout.phase !== "Healthy") return ["warn", "Поды обновляются", d.rollout.message || d.rollout.phase];
+      return ["ok", "Магазин работает", "Все покупатели на стабильной версии"];
+    }
+
+    function demoAnalysisCard(d) {
+      const a = d.analysis;
+      if (!a) return '<h2 class="section-title">Проверка новой версии</h2><p class="svc-desc">Проверок ещё не было.</p>';
+      const live = d.canary && a.hash === d.canary.hash;
+      const cells = [0, 1, 2, 3, 4].map((i) => {
+        const m = a.measurements[i];
+        const cls = !m ? "" : m.phase === "Successful" ? "ok" : m.phase === "Failed" ? "err" : "";
+        const val = !m ? "—" : m.value === null ? "нет данных" : (m.value * 100).toFixed(1) + "%";
+        return `<div class="demo-check ${cls}"><div class="kpi-sub" style="margin:0">Замер ${i + 1}</div><div class="v">${val}</div></div>`;
+      }).join("");
+      return `
+        <div class="demo-row">
+          <h2 class="section-title">${live ? "Проверка новой версии" : "Последняя завершённая проверка"}</h2>
+          ${phaseBadge(a.phase)}
+        </div>
+        <p class="svc-desc" style="margin:6px 0 0">Начата ${escapeHtml(fmtTime(a.started_at))}. Допустимо меньше ${DEMO_THRESHOLD_PCT}% ошибок, два плохих замера запускают откат.</p>
+        <div class="demo-checks">${cells}</div>`;
+    }
+
+    function demoDrCard(d) {
+      const s = d.shop;
+      const orders = s.orders === null ? "недоступны" : s.orders_capped ? `${s.orders} или больше` : s.orders;
+      let restore = "ещё не запускалось";
+      if (d.restore) {
+        restore = d.restore.phase;
+        if (d.restore.completed_at) {
+          const sec = Math.round((new Date(d.restore.completed_at) - new Date(d.restore.created_at)) / 1000);
+          restore += `, данные вернулись за ${sec} с`;
+        }
+      }
+      return `
+        <h2 class="section-title">Данные магазина</h2>
+        <div class="demo-big">${escapeHtml(String(orders))}</div>
+        <div class="kpi-sub" style="margin:0 0 14px">заказов в PostgreSQL</div>
+        ${demoRow("Последний бэкап", d.backup ? `${fmtTime(d.backup.created_at)}, ${d.backup.phase}` : "нет")}
+        ${demoRow("Восстановление", restore)}`;
+    }
+
+    function demoTrack(d, incidents) {
+      const [, title] = demoVerdict(d);
+      const now = {
+        verdict: title,
+        checks: d.analysis ? `${d.analysis.name}:${d.analysis.measurements.length}` : "",
+        orders: d.shop.orders,
+        incidents: new Map(incidents.map((i) => [i.id, i.status])),
+      };
+      const add = (text) => demoLog.unshift({ at: new Date().toLocaleTimeString("ru-RU"), text });
+      if (!demoPrev) {
+        add(`Начало наблюдения: ${title.toLowerCase()}`);
+      } else {
+        if (now.verdict !== demoPrev.verdict) add(title);
+        if (now.checks !== demoPrev.checks && d.analysis && d.analysis.measurements.length) {
+          const m = d.analysis.measurements.at(-1);
+          const val = m.value === null ? "нет данных" : `${(m.value * 100).toFixed(1)}% ошибок`;
+          add(`Замер ${d.analysis.measurements.length}: ${val}`);
+        }
+        if (now.orders !== demoPrev.orders) {
+          add(now.orders === null ? "Заказы недоступны" : `Заказов в базе: ${now.orders}`);
+        }
+        for (const i of incidents) {
+          const before = demoPrev.incidents.get(i.id);
+          const name = i.title.replace("[AUTO] ", "").split(":")[0];
+          if (before === undefined && i.status === "open") add(`Инцидент создан автоматически: ${name}`);
+          if (before === "open" && i.status === "resolved") add(`Инцидент закрыт: ${name}`);
+        }
+      }
+      demoPrev = now;
+      demoLog.length = Math.min(demoLog.length, 50);
+    }
+
+    async function loadDemo() {
+      if (demoBusy) return;
+      demoBusy = true;
+      const banner = document.getElementById("demo-error");
+      try {
+        const [res, itemsRes] = await Promise.all([fetch("/api/platform/demo"), fetch("/api/items")]);
+        if (!res.ok || !itemsRes.ok) throw new Error(`HTTP ${res.ok ? itemsRes.status : res.status}`);
+        const d = await res.json();
+        const incidents = (await itemsRes.json()).filter((i) => i.title.startsWith("[AUTO] "));
+        banner.style.display = "none";
+
+        const [cls, title, sub] = demoVerdict(d);
+        document.getElementById("demo-verdict").className = `panel demo-verdict ${cls}`;
+        document.getElementById("demo-title").textContent = title;
+        document.getElementById("demo-sub").textContent = sub;
+        document.getElementById("demo-shop-badge").innerHTML =
+          `<span class="status-badge ${d.shop.online ? "online" : "offline"}"><span class="status-dot"></span>магазин ${d.shop.online ? "доступен" : "недоступен"}</span>`;
+        document.getElementById("demo-stable").innerHTML =
+          demoVersionCard("Стабильная версия", d.stable, "Сейчас не запущена.");
+        document.getElementById("demo-canary").innerHTML =
+          demoVersionCard("Новая версия (canary)", d.canary, "Сейчас ничего не выкатывается.");
+        document.getElementById("demo-analysis").innerHTML = demoAnalysisCard(d);
+        document.getElementById("demo-dr").innerHTML = demoDrCard(d);
+        demoTrack(d, incidents);
+        document.getElementById("demo-log").innerHTML = demoLog
+          .map((e) => `<div class="demo-log-row"><span class="k mono">${e.at}</span><span>${escapeHtml(e.text)}</span></div>`)
+          .join("");
+      } catch (err) {
+        banner.textContent = `Данные не обновляются: ${err.message}. На экране последнее известное состояние.`;
+        banner.style.display = "block";
+      } finally {
+        demoBusy = false;
+      }
+    }
+
+    setInterval(() => {
+      if (!document.getElementById("view-demo").classList.contains("hidden")) loadDemo();
+    }, 2000);
+    if (location.hash === "#demo") switchTab("demo");
 
     initDynamicLinks();
     loadPlatformStatus();
