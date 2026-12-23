@@ -13,27 +13,6 @@ spec:
       path: /metrics
       interval: 10s
 ---
-apiVersion: argoproj.io/v1alpha1
-kind: AnalysisTemplate
-metadata:
-  name: shop-error-rate-check
-  labels:
-    app: novastore-shop
-spec:
-  metrics:
-    - name: error-rate-5xx
-      interval: 15s
-      count: 3
-      failureLimit: 1
-      successCondition: "len(result) == 0 || result[0] < {{ .Values.canary.maxErrorRate }}"
-      provider:
-        prometheus:
-          address: {{ .Values.canary.prometheusAddress }}
-          query: |
-            sum(rate(http_requests_total{namespace="shop", status=~"5.."}[1m]))
-            /
-            clamp_min(sum(rate(http_requests_total{namespace="shop"}[1m])), 0.001)
----
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

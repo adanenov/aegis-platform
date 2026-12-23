@@ -13,6 +13,22 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
 ---
+# Другая метка app, чтобы ServiceMonitor не собирал метрики подов дважды
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-app-canary
+  labels:
+    app: aegis-app-canary
+spec:
+  type: ClusterIP
+  selector:
+    app: aegis-app
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+---
 {{- if .Values.ingress.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress

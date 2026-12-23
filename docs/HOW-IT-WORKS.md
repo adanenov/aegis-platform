@@ -19,7 +19,7 @@
 3. **Непрерывная доставка и DevSecOps (`.github/workflows/ci.yml` + `gitops/`):**
    - **GitHub Actions (CI):** запускает `ruff`, `pytest` (8 тестов), `helm lint`, скан секретов и IaC (`Trivy fs`), сборку Docker-образа, скан образа (`Trivy image`), загрузку в **GHCR** и автоматическое обновление тега в `gitops/charts/aegis-app/values.yaml`.
    - **ArgoCD (GitOps):** синхронизирует кластер с GitHub (`autoSync` + `selfHeal: true`).
-   - **Argo Rollouts (Canary + Auto-Rollback):** выкатывает 50% трафика, ждёт 20 сек и проверяет 5xx в Prometheus; если >= 5% — сам откатывает релиз назад.
+   - **Argo Rollouts (Canary + Auto-Rollback):** выкатывает новую версию на половину подов, сам отправляет на неё проверочные запросы и до 5 раз замеряет долю 5xx в Prometheus только по новым подам (без `/health` и `/ready`). Два замера >= 5% — автоматический откат; если метрик нет, выкатка встаёт на паузу.
 
 4. **Наблюдаемость и восстановление после сбоев (`monitoring/` + `dr/`):**
    - **Prometheus** каждые 10 сек забирает `/metrics` и проверяет 4 правила алертов (`AegisHighErrorRate`, `AegisHighLatencyP95`, `AegisReplicasDegraded`, `AegisNodeNotReady`).

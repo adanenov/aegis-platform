@@ -35,6 +35,8 @@ postgres:
   storageSize: 1Gi
 
 canary:
-  pauseDuration: 20s
+  pauseDuration: 10s
+  trafficPath: /api/products
+  trafficSeconds: 70
   prometheusAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
   maxErrorRate: 0.05

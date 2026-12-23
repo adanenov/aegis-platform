@@ -5,16 +5,87 @@ metadata:
   labels:
     app: aegis-app
 spec:
+  args:
+    - name: canary-hash
   metrics:
+    # Гарантирует запросы к новой версии, даже если реальных пользователей сейчас нет
+    - name: canary-traffic
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 120
+            template:
+              metadata:
+                labels:
+                  app: aegis-app-canary-traffic
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                  runAsGroup: 10001
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: traffic
+                    image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+                    imagePullPolicy: {{ .Values.image.pullPolicy }}
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop:
+                          - ALL
+                    env:
+                      - name: TARGET_URL
+                        value: "http://aegis-app-canary:{{ .Values.service.port }}{{ .Values.canary.trafficPath }}"
+                      - name: DURATION_SECONDS
+                        value: {{ .Values.canary.trafficSeconds | quote }}
+                    command:
+                      - python
+                      - -c
+                      - |
+                        import os, sys, time, urllib.error, urllib.request
+                        url = os.environ["TARGET_URL"]
+                        end = time.monotonic() + float(os.environ["DURATION_SECONDS"])
+                        total = unreachable = 0
+                        while time.monotonic() < end:
+                            total += 1
+                            try:
+                                urllib.request.urlopen(url, timeout=3).read()
+                            except urllib.error.HTTPError:
+                                pass  # 5xx оценивает метрика error-rate-5xx
+                            except Exception:
+                                unreachable += 1
+                            time.sleep(0.2)
+                        print(f"requests={total} unreachable={unreachable}")
+                        sys.exit(1 if unreachable > total * 0.05 else 0)
+                    resources:
+                      requests:
+                        cpu: 20m
+                        memory: 32Mi
+                      limits:
+                        memory: 128Mi
+    # Только поды новой версии и без проб /health и /ready, которые всегда отвечают 200.
+    # Два замера с ошибками выше порога = откат. Пустой результат или NaN = Inconclusive:
+    # до трёх таких замеров допустимо, если больше, выкатка встаёт на паузу и ждёт человека.
     - name: error-rate-5xx
-      interval: 15s
-      count: 3
+      initialDelay: 20s
+      interval: 10s
+      count: 5
       failureLimit: 1
-      successCondition: "len(result) == 0 || result[0] < {{ .Values.canary.maxErrorRate }}"
+      inconclusiveLimit: 3
+      successCondition: "len(result) > 0 && result[0] < {{ .Values.canary.maxErrorRate }}"
+      failureCondition: "len(result) > 0 && result[0] >= {{ .Values.canary.maxErrorRate }}"
       provider:
         prometheus:
           address: {{ .Values.canary.prometheusAddress }}
           query: |
-            sum(rate(http_requests_total{namespace="app", status=~"5.."}[1m]))
+            (
+              sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"aegis-app-{{ "{{args.canary-hash}}" }}-.*", path!~"/health|/ready", status=~"5.."}[1m]))
+              or vector(0)
+            )
             /
-            clamp_min(sum(rate(http_requests_total{namespace="app"}[1m])), 0.001)
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"aegis-app-{{ "{{args.canary-hash}}" }}-.*", path!~"/health|/ready"}[1m]))

@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BACKUP_NAME="${1:-}"
-if [ -z "${BACKUP_NAME}" ]; then
-  BACKUP_NAME=$(kubectl -n velero get backups -l workload=novastore-shop \
-    --sort-by=.metadata.creationTimestamp \
-    -o jsonpath='{range .items[?(@.status.phase=="Completed")]}{.metadata.name}{"\n"}{end}' \
-    | tail -n 1)
+# Completed backups that include namespace 'shop' (manual and scheduled), oldest first
+BACKUPS=$(kubectl -n velero get backups --sort-by=.metadata.creationTimestamp \
+  -o jsonpath='{range .items[?(@.status.phase=="Completed")]}{.metadata.name}{" "}{.spec.includedNamespaces[*]}{"\n"}{end}' \
+  | awk '{ for (i = 2; i <= NF; i++) if ($i == "shop") { print $1; break } }')
+
+if [ -z "${BACKUPS}" ]; then
+  echo "ERROR: No Completed Velero backups found for NovaStore. Run 'make backup' first."
+  exit 1
 fi
 
-if [ -z "${BACKUP_NAME}" ]; then
-  echo "ERROR: No Completed Velero backups found for NovaStore. Run 'make backup' first."
+BACKUP_NAME="${1:-$(tail -n 1 <<<"${BACKUPS}")}"
+# Validate before anything is deleted
+if ! grep -Fxq -- "${BACKUP_NAME}" <<<"${BACKUPS}"; then
+  echo "ERROR: '${BACKUP_NAME}' is not a Completed backup of namespace 'shop'. Available:"
+  echo "${BACKUPS}"
   exit 1
 fi
 
@@ -20,15 +25,39 @@ START_TS=$(date +%s)
 echo "==> [DR] Starting NovaStore recovery from backup '${BACKUP_NAME}'..."
 echo "    (Notice: Aegis Control Portal on http://aegis.localhost:8080 stays 100% ONLINE!)"
 
+set_autosync() {
+  kubectl -n argocd patch application novastore-shop --type merge \
+    -p "{\"spec\":{\"syncPolicy\":{\"automated\":$1}}}" >/dev/null
+}
+AUTOSYNC_ON='{"prune":true,"selfHeal":true}'
+NS_DELETED=0
+
+on_exit() {
+  local code=$?
+  [ "${code}" -eq 0 ] && return
+  if [ "${NS_DELETED}" -eq 0 ]; then
+    echo "==> [DR] Aborted before deletion; re-enabling ArgoCD auto-sync..."
+    set_autosync "${AUTOSYNC_ON}" || echo "WARNING: could not re-enable ArgoCD auto-sync."
+  else
+    # Auto-sync now would recreate the shop with an EMPTY database
+    echo "ERROR: Recovery did not finish. ArgoCD auto-sync is left as is to avoid deploying an empty DB."
+    echo "  Retry:             bash dr/restore.sh ${BACKUP_NAME}"
+    echo "  Restore auto-sync: make gitops-bootstrap"
+  fi
+}
+trap on_exit EXIT
+
 # 1. Pause ArgoCD automated sync for novastore-shop during restore
-kubectl -n argocd patch application novastore-shop --type merge \
-  -p '{"spec":{"syncPolicy":{"automated":null}}}' >/dev/null 2>&1 || true
+set_autosync null
 
 # 2. Simulate catastrophic loss of NovaStore namespace & PostgreSQL database
 if kubectl get ns shop >/dev/null 2>&1; then
   echo "==> [DR] Deleting namespace 'shop' (NovaStore + PostgreSQL orders DB)..."
+  NS_DELETED=1
   kubectl delete ns shop --wait=true --timeout=120s
 fi
+
+NS_DELETED=1
 
 # 3. Trigger Velero Restore
 echo "==> [DR] Creating Velero Restore '${RESTORE_NAME}'..."
@@ -71,8 +100,7 @@ kubectl -n shop wait --for=condition=ready pod -l app=shop-postgres --timeout=18
 kubectl -n shop wait --for=condition=ready pod -l app=novastore-shop --timeout=180s
 
 # 6. Re-enable ArgoCD automated sync
-kubectl -n argocd patch application novastore-shop --type merge \
-  -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}' >/dev/null 2>&1 || true
+set_autosync "${AUTOSYNC_ON}"
 
 # 7. Verify HTTP /ready endpoint via Traefik Ingress
 echo "==> [DR] Verifying NovaStore HTTP readiness..."

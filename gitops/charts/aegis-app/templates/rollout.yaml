@@ -12,6 +12,8 @@ spec:
       app: aegis-app
   strategy:
     canary:
+      # Rollouts сам направляет этот Service только на поды новой версии
+      canaryService: aegis-app-canary
       steps:
         - setWeight: 50
         - pause:
@@ -19,6 +21,10 @@ spec:
         - analysis:
             templates:
               - templateName: aegis-error-rate-check
+            args:
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
   template:
     metadata:
       labels:
