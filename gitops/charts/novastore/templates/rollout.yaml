@@ -82,6 +82,11 @@ spec:
                 secretKeyRef:
                   name: shop-postgres-secret
                   key: DATABASE_URL
+          # Traefik узнаёт об остановке пода с задержкой: пока она идёт, под ещё отвечает на запросы
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "10"]
           volumeMounts:
             - name: tmp
               mountPath: /tmp
