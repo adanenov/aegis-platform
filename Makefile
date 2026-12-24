@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test shop-test app-up app-down infra-up infra-status infra-down ingress-ha gitops-bootstrap app-status shop-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
+.PHONY: help check-tools app-venv app-lint app-test shop-test app-up app-down infra-up infra-status infra-down ingress-ha gitops-bootstrap app-status shop-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls secrets
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -45,6 +45,7 @@ infra-up: ## Поднять всю инфраструктуру с нуля (k3d
 	for i in $$(seq 60); do kubectl get crd helmchartconfigs.helm.cattle.io >/dev/null 2>&1 && break; sleep 2; done; \
 	kubectl apply -f infra/traefik-ha.yaml; \
 	echo "==> [3/3] OpenTofu init & apply..."; \
+	bash scripts/secrets.sh infra; \
 	cd infra && tofu init -upgrade && tofu apply -auto-approve; \
 	END_TS=$$(date +%s); \
 	echo ""; \
@@ -69,7 +70,12 @@ infra-down: ## Полностью удалить инфраструктуру (O
 	-k3d cluster delete $(CLUSTER_NAME)
 	-docker network rm $(DOCKER_NET)
 
+secrets: ## Создать недостающие пароли (существующие не меняются, в git не попадают)
+	bash scripts/secrets.sh infra
+	bash scripts/secrets.sh db
+
 gitops-bootstrap: ## Подключить Aegis Portal и клиентский магазин NovaStore в ArgoCD
+	bash scripts/secrets.sh db
 	kubectl apply -f gitops/argocd-app.yaml
 	kubectl apply -f gitops/argocd-shop.yaml
 	@echo "ArgoCD Applications 'aegis-app' и 'novastore-shop' применены!"
@@ -118,8 +124,8 @@ portal-urls: ## Показать прямые Ingress-адреса, логины
 	@echo "  NovaStore (Магазин): http://shop.aegis.localhost:8080   (без пароля)"
 	@echo "  Aegis Portal (IDP):  http://aegis.localhost:8080        (без пароля)"
 	@echo "  Prometheus:          http://prometheus.aegis.localhost:8080"
-	@echo "  Grafana:             http://grafana.aegis.localhost:8080 (admin / aegisgrafana123)"
-	@echo "  MinIO (S3):          http://s3.aegis.localhost:9001      (aegisadmin / aegisminio123)"
+	@echo "  Grafana:             http://grafana.aegis.localhost:8080 (admin / $$(sed -n 's/^grafana_admin_password = "\(.*\)"/\1/p' infra/terraform.tfvars))"
+	@echo "  MinIO (S3):          http://s3.aegis.localhost:9001      (aegisadmin / $$(sed -n 's/^minio_root_password = "\(.*\)"/\1/p' infra/terraform.tfvars))"
 	@ARGOCD_PASS=$$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d 2>/dev/null || echo "<cluster not running>"); \
 	echo "  ArgoCD:              http://argocd.aegis.localhost:8080  (admin / $$ARGOCD_PASS)"
 	@echo "=============================================================="

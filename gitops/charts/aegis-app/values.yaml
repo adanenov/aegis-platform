@@ -30,7 +30,7 @@ postgres:
   image: postgres:16-alpine
   database: aegis
   user: aegis
-  password: aegis_k8s_password
+  existingSecret: aegis-db
   storageSize: 1Gi
 
 canary:

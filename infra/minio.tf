@@ -19,12 +19,15 @@ resource "docker_container" "minio" {
     "MINIO_ROOT_PASSWORD=${var.minio_root_password}",
   ]
 
+  # Только этот компьютер: кластер ходит в MinIO через внутреннюю сеть Docker
   ports {
+    ip       = "127.0.0.1"
     internal = 9000
     external = 9000
   }
 
   ports {
+    ip       = "127.0.0.1"
     internal = 9001
     external = 9001
   }

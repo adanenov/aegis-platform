@@ -52,7 +52,7 @@ jobs:
           scan-ref: "."
           scanners: "secret,misconfig"
           format: "table"
-          exit-code: "0"
+          exit-code: "1"
           severity: "CRITICAL,HIGH"
 
   lint-and-test:
@@ -132,7 +132,7 @@ jobs:
         with:
           image-ref: "${{ env.REGISTRY }}/${{ env.PORTAL_IMAGE }}:${{ steps.meta.outputs.short_sha }}"
           format: "table"
-          exit-code: "0"
+          exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL,HIGH"
 
@@ -141,7 +141,7 @@ jobs:
         with:
           image-ref: "${{ env.REGISTRY }}/${{ env.SHOP_IMAGE }}:${{ steps.meta.outputs.short_sha }}"
           format: "table"
-          exit-code: "0"
+          exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL,HIGH"
 

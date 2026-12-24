@@ -58,3 +58,32 @@ spec:
           annotations:
             summary: "Kubernetes node {{ $labels.node }} is NotReady"
             description: "Node {{ $labels.node }} has been NotReady for more than 30 seconds."
+
+    - name: backups.rules
+      rules:
+        - alert: BackupFailed
+          expr: velero_backup_last_status{schedule!=""} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Scheduled backup {{ $labels.schedule }} failed"
+            description: "The last run of {{ $labels.schedule }} did not complete. Check Velero and MinIO."
+
+        - alert: BackupTooOld
+          expr: time() - velero_backup_last_successful_timestamp{schedule!=""} > 8 * 3600
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No fresh backup from {{ $labels.schedule }} for over 8 hours"
+            description: "Backups run every 6 hours, the last successful one was {{ $value | humanizeDuration }} ago."
+
+        - alert: BackupMetricsMissing
+          expr: absent(velero_backup_last_successful_timestamp{schedule!=""})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Backup status is unknown"
+            description: "Prometheus receives no Velero backup metrics, so failed backups would go unnoticed."

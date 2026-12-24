@@ -240,7 +240,11 @@ resource "helm_release" "velero" {
         }
       }
       snapshotsEnabled = false
-      deployNodeAgent  = true
+      metrics = {
+        enabled        = true
+        serviceMonitor = { enabled = true }
+      }
+      deployNodeAgent = true
       resources = {
         requests = { cpu = "50m", memory = "128Mi" }
         limits   = { memory = "384Mi" }
