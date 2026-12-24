@@ -49,4 +49,4 @@
 - **CI/CD Lead Time (GitHub Actions + Trivy + GHCR + GitOps):** 2–2.5 мин, с canary-проверкой около 4–5 мин.
 - **Canary Auto-Rollback (`make chaos-rollback`):** 50 сек в среднем (48–51, 3 прогона), 81.5–82.3% запросов успешны.
 - **Отказ ноды с Traefik (`experiments/node-outage.py`):** сайт недоступен около 47 сек вместо ~6 мин после перехода на две копии Traefik.
-- **Disaster Recovery (`make restore`):** **RTO = 80–95 сек**, заказы восстановлены полностью. Один прогон из трёх сорвался из-за нехватки памяти агента Velero, подробности в отчёте.
+- **Disaster Recovery (`make restore`):** **RTO = 92 сек** в среднем (84–96, 3 прогона), заказы восстановлены полностью.
