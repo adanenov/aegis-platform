@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates random passwords once and keeps them out of git. Existing values are never changed.
-#   secrets.sh infra  -> infra/terraform.tfvars (MinIO, Grafana), ignored by git
+#   secrets.sh infra  -> infra/terraform.tfvars (MinIO, Grafana, portal), ignored by git
 #   secrets.sh db     -> Kubernetes Secrets with database credentials
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,15 +8,17 @@ umask 077
 
 TFVARS=infra/terraform.tfvars
 
-random() { od -An -N20 -tx1 /dev/urandom | tr -d ' \n'; }
+random() { od -An -N"${1:-20}" -tx1 /dev/urandom | tr -d ' \n'; }
 
 infra() {
   touch "${TFVARS}"
   chmod 600 "${TFVARS}"
-  local name
-  for name in minio_root_password grafana_admin_password; do
+  local name length
+  for name in minio_root_password grafana_admin_password portal_admin_password portal_session_key portal_webhook_token; do
+    length=20
+    [ "${name}" = portal_admin_password ] && length=8 # typed by hand
     if ! grep -Eq "^${name} *=" "${TFVARS}"; then
-      echo "${name} = \"$(random)\"" >>"${TFVARS}"
+      echo "${name} = \"$(random "${length}")\"" >>"${TFVARS}"
       echo "Generated ${name} in ${TFVARS}"
     fi
   done

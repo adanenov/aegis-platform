@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from src.auth import require_admin, require_webhook
+from src.auth import router as auth_router
 from src.config import settings
 from src.database import check_db_connection, get_db, init_db
 from src.demo_status import collect_demo_status
@@ -36,6 +38,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.add_middleware(PrometheusMiddleware)
+app.include_router(auth_router)
 
 
 class IncidentCreate(BaseModel):
@@ -127,7 +130,7 @@ async def platform_demo():
     return await collect_demo_status()
 
 
-@app.post("/api/platform/test-shop")
+@app.post("/api/platform/test-shop", dependencies=[Depends(require_admin)])
 async def test_shop_traffic():
     return await probe_shop_traffic(10)
 
@@ -138,7 +141,12 @@ async def list_items(db: Session = Depends(get_db)):
     return db.query(IncidentItem).order_by(IncidentItem.id.desc()).all()
 
 
-@app.post("/api/items", response_model=IncidentOut, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/api/items",
+    response_model=IncidentOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 async def create_item(payload: IncidentCreate, db: Session = Depends(get_db)):
     await maybe_inject_fault()
     item = IncidentItem(title=payload.title, severity=payload.severity)
@@ -148,7 +156,11 @@ async def create_item(payload: IncidentCreate, db: Session = Depends(get_db)):
     return item
 
 
-@app.patch("/api/items/{item_id}", response_model=IncidentOut)
+@app.patch(
+    "/api/items/{item_id}",
+    response_model=IncidentOut,
+    dependencies=[Depends(require_admin)],
+)
 async def update_item(
     item_id: int,
     payload: IncidentUpdate,
@@ -164,7 +176,11 @@ async def update_item(
     return item
 
 
-@app.delete("/api/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/api/items/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
 async def delete_item(item_id: int, db: Session = Depends(get_db)):
     await maybe_inject_fault()
     item = db.get(IncidentItem, item_id)
@@ -174,7 +190,7 @@ async def delete_item(item_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@app.post("/api/alerts/webhook")
+@app.post("/api/alerts/webhook", dependencies=[Depends(require_webhook)])
 def alertmanager_webhook(payload: AlertmanagerWebhook, db: Session = Depends(get_db)):
     created = 0
     resolved = 0

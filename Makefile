@@ -122,7 +122,7 @@ portal-urls: ## Показать прямые Ingress-адреса, логины
 	@echo " Aegis Platform & NovaStore — Ссылки и доступы"
 	@echo "=============================================================="
 	@echo "  NovaStore (Магазин): http://shop.aegis.localhost:8080   (без пароля)"
-	@echo "  Aegis Portal (IDP):  http://aegis.localhost:8080        (без пароля)"
+	@echo "  Aegis Portal (IDP):  http://aegis.localhost:8080        (просмотр без пароля, вход: $$(sed -n 's/^portal_admin_password = "\(.*\)"/\1/p' infra/terraform.tfvars))"
 	@echo "  Prometheus:          http://prometheus.aegis.localhost:8080"
 	@echo "  Grafana:             http://grafana.aegis.localhost:8080 (admin / $$(sed -n 's/^grafana_admin_password = "\(.*\)"/\1/p' infra/terraform.tfvars))"
 	@echo "  MinIO (S3):          http://s3.aegis.localhost:9001      (aegisadmin / $$(sed -n 's/^minio_root_password = "\(.*\)"/\1/p' infra/terraform.tfvars))"

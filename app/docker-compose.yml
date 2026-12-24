@@ -23,6 +23,9 @@ services:
       APP_VERSION: "1.0.0-local"
       DATABASE_URL: "postgresql+psycopg://aegis:aegis_dev_password@postgres:5432/aegis"
       FAULT_RATE: "0.0"
+      # Только для локального запуска, порт открыт лишь на 127.0.0.1
+      ADMIN_PASSWORD: "local"
+      SESSION_KEY: "local-session-key"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

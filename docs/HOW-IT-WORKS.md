@@ -10,7 +10,7 @@
    - Вся инфраструктура поднимается одной командой `make infra-up`.
 
 2. **Aegis Control Portal + Incident Management (`app/` + `gitops/`):**
-   - Единый веб-портал на `http://aegis.localhost:8080` (FastAPI + PostgreSQL 16) с 3 вкладками:
+   - Единый веб-портал на `http://aegis.localhost:8080` (FastAPI + PostgreSQL 16). Смотреть можно без входа, менять инциденты и запускать проверки может только администратор (пароль покажет `make portal-urls`). Вкладки:
      - **Обзор платформы:** живая телеметрия из Prometheus, статусы всех сервисов и прямые ссылки на них.
      - **Трекер инцидентов (мини-PagerDuty):** принимает вебхуки от **Prometheus Alertmanager** (`/api/alerts/webhook`), автоматически создаёт инциденты `[AUTO]` при сбое и сам закрывает их при восстановлении (`resolved`).
      - **SRE & Восстановление:** через read-only Kubernetes **RBAC** (`ServiceAccount` + `ClusterRole`) в реальном времени показывает список бэкапов **Velero**, историю Canary-проверок **Argo Rollouts** и активные алерты **Prometheus**.

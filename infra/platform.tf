@@ -165,12 +165,18 @@ resource "helm_release" "kube_prometheus_stack" {
                 {
                   url           = "http://aegis-app.app.svc.cluster.local/api/alerts/webhook"
                   send_resolved = true
+                  http_config = {
+                    authorization = {
+                      credentials_file = "/etc/alertmanager/secrets/aegis-webhook-token/token"
+                    }
+                  }
                 }
               ]
             }
           ]
         }
         alertmanagerSpec = {
+          secrets = [kubernetes_secret.alertmanager_webhook.metadata[0].name]
           resources = {
             requests = { cpu = "25m", memory = "64Mi" }
             limits   = { memory = "192Mi" }

@@ -1,9 +1,13 @@
 import os
+import time
 
 # Use an isolated SQLite database for fast unit tests
 os.environ["DATABASE_URL"] = "sqlite:///./test_aegis.db"
 os.environ["APP_VERSION"] = "1.0.0-test"
 os.environ["FAULT_RATE"] = "0.0"
+os.environ["ADMIN_PASSWORD"] = "test-password"
+os.environ["SESSION_KEY"] = "test-session-key"
+os.environ["WEBHOOK_TOKEN"] = "test-webhook-token"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +33,12 @@ def client():
         yield c
 
 
+@pytest.fixture
+def admin(client: TestClient):
+    assert client.post("/api/auth/login", json={"password": "test-password"}).status_code == 200
+    return client
+
+
 def test_health(client: TestClient):
     res = client.get("/health")
     assert res.status_code == 200
@@ -51,7 +61,8 @@ def test_metrics_endpoint(client: TestClient):
     assert "aegis_app_info" in res.text
 
 
-def test_crud_lifecycle(client: TestClient):
+def test_crud_lifecycle(admin: TestClient):
+    client = admin
     # Create
     create_res = client.post(
         "/api/items",
@@ -107,6 +118,7 @@ def test_platform_sre_endpoint(client: TestClient, monkeypatch):
 
 
 def test_alertmanager_webhook_lifecycle(client: TestClient):
+    client.headers["Authorization"] = "Bearer test-webhook-token"
     firing_payload = {
         "status": "firing",
         "alerts": [
@@ -225,3 +237,73 @@ def test_platform_demo_outside_cluster(client: TestClient, monkeypatch):
     assert body["cluster_visible"] is False
     assert body["rollout"] is None
     assert body["shop"]["orders"] is None
+
+
+WRITES = [
+    ("POST", "/api/items", {"title": "x"}),
+    ("PATCH", "/api/items/1", {"status": "resolved"}),
+    ("DELETE", "/api/items/1", None),
+    ("POST", "/api/platform/test-shop", None),
+    ("POST", "/api/alerts/webhook", {"alerts": []}),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "body"), WRITES)
+def test_changes_need_login(client: TestClient, method, path, body):
+    assert client.request(method, path, json=body).status_code == 401
+    client.cookies.set("aegis_session", "9999999999.forged")
+    assert client.request(method, path, json=body).status_code == 401
+
+
+def test_every_write_route_is_protected():
+    open_routes = {"/api/auth/login", "/api/auth/logout"}
+    listed = {(m, p.replace("/1", "/{item_id}")) for m, p, _ in WRITES}
+    for path, operations in app.openapi()["paths"].items():
+        for method in operations:
+            if method != "get" and path not in open_routes:
+                assert (method.upper(), path) in listed, f"{method} {path} has no login test"
+
+
+def test_viewing_is_public(client: TestClient):
+    assert client.get("/api/items").status_code == 200
+    assert client.get("/api/auth/me").json() == {"admin": False, "login_available": True}
+
+
+def test_login_logout(client: TestClient, monkeypatch):
+    monkeypatch.setattr("src.auth.FAILED_LOGIN_DELAY", 0)
+    assert client.post("/api/auth/login", json={"password": "wrong"}).status_code == 401
+    res = client.post("/api/auth/login", json={"password": "test-password"})
+    assert res.status_code == 200
+    assert "HttpOnly" in res.headers["set-cookie"]
+    assert client.get("/api/auth/me").json()["admin"] is True
+    assert client.post("/api/auth/logout").status_code == 200
+    assert client.get("/api/auth/me").json()["admin"] is False
+
+
+def test_session_expires_and_follows_password(admin: TestClient, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(settings, "ADMIN_PASSWORD", "changed")
+        assert admin.get("/api/auth/me").json()["admin"] is False
+    assert admin.get("/api/auth/me").json()["admin"] is True
+    now = time.time()
+    monkeypatch.setattr("src.auth.time.time", lambda: now + 13 * 3600)
+    assert admin.get("/api/auth/me").json()["admin"] is False
+
+
+def test_cross_site_change_is_rejected(admin: TestClient):
+    body = {"title": "x"}
+    evil = {"Origin": "http://shop.aegis.localhost:8080"}
+    assert admin.post("/api/items", json=body, headers=evil).status_code == 403
+    same = {"Origin": "http://testserver"}
+    assert admin.post("/api/items", json=body, headers=same).status_code == 201
+
+
+def test_wrong_webhook_token(client: TestClient):
+    client.headers["Authorization"] = "Bearer nope"
+    assert client.post("/api/alerts/webhook", json={"alerts": []}).status_code == 401
+
+
+def test_read_only_without_password(client: TestClient, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_PASSWORD", "")
+    assert client.post("/api/auth/login", json={"password": "x"}).status_code == 503
+    assert client.post("/api/items", json={"title": "x"}).status_code == 401

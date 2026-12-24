@@ -44,6 +44,7 @@
 - [x] **Kubernetes Hardening:** HPA (2→5), PDB, PostgreSQL `NetworkPolicy`, `SecurityContext` (`readOnlyRootFilesystem`), `tolerationSeconds: 30`
 - [x] **DevSecOps CI:** Trivy Secret & IaC Misconfig scan + `helm lint` в GitHub Actions
 - [x] **Alertmanager → Incident Management Webhook** (`/api/alerts/webhook`): автосоздание и автозакрытие инцидентов в PostgreSQL
+- [x] **Вход в портал:** просмотр открыт, изменения только для администратора; алерты принимаются по токену
 - [x] **Безопасность:** пароли генерируются вне git (`scripts/secrets.sh`), MinIO доступен только локально, PostgreSQL без root, Trivy блокирует сборку при HIGH/CRITICAL
 - [x] Продуктовый `README.md` с CI-бейджем и `LICENSE` (MIT)
 
