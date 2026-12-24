@@ -26,7 +26,7 @@
 
 ## Этап 4. Наблюдаемость и Disaster Recovery
 - [x] Дашборд Grafana (RPS, 5xx, Latency P95, CPU/RAM, реплики) как код (JSON)
-- [x] Alertmanager + Telegram-бот (алерты на падение пода/ноды, 5xx, сбой бэкапа)
+- [x] Alertmanager: алерты на падение пода/ноды, 5xx и сбой бэкапа создают инциденты в портале (Telegram — по шаблону `monitoring/alertmanager-telegram.yaml.example`, не подключён)
 - [x] Velero + MinIO: регулярные бэкапы namespace `app` и PVC PostgreSQL
 - [x] DR-скрипт `dr/restore.sh` (`make backup` / `make restore`) и проверка восстановления
 
@@ -44,6 +44,7 @@
 - [x] **Kubernetes Hardening:** HPA (2→5), PDB, PostgreSQL `NetworkPolicy`, `SecurityContext` (`readOnlyRootFilesystem`), `tolerationSeconds: 30`
 - [x] **DevSecOps CI:** Trivy Secret & IaC Misconfig scan + `helm lint` в GitHub Actions
 - [x] **Alertmanager → Incident Management Webhook** (`/api/alerts/webhook`): автосоздание и автозакрытие инцидентов в PostgreSQL
+- [x] **Безопасность:** пароли генерируются вне git (`scripts/secrets.sh`), MinIO доступен только локально, PostgreSQL без root, Trivy блокирует сборку при HIGH/CRITICAL
 - [x] Продуктовый `README.md` с CI-бейджем и `LICENSE` (MIT)
 
 ## Этап 6. Пояснительная записка и защита
