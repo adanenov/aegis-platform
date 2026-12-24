@@ -64,7 +64,7 @@
 ## 4. Артефакты и скриншоты для пояснительной записки
 
 1. Вывод `make infra-status` — 3 ноды `Ready` + все платформенные поды (`argocd`, `argo-rollouts`, `monitoring`, `velero`).
-2. Зелёный пайплайн GitHub Actions — 3 этапа за 89 сек (`Lint & Unit Tests` → `Build, Trivy Scan & Push to GHCR` → `GitOps Update`).
+2. Зелёный пайплайн GitHub Actions (`Lint & Unit Tests` → `Build, Trivy Scan & Push to GHCR` → `GitOps Update`).
 3. Веб-интерфейс приложения `http://localhost:8080` (`Version`, `Pod`, `DB: connected`).
 4. Дашборд Grafana **Aegis Platform — Service & Reliability Overview** в момент восстановления.
 5. Вкладка **«Демо»** портала (`http://aegis.localhost:8080/#demo`) во время отката и восстановления.
