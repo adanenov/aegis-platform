@@ -18,6 +18,10 @@ metadata:
 spec:
   includedNamespaces:
     - shop
+  # Старые canary-проверки после восстановления запускались бы заново
+  excludedResources:
+    - analysisruns.argoproj.io
+    - jobs.batch
   defaultVolumesToFsBackup: true
   storageLocation: default
   ttl: 168h0m0s
