@@ -2,12 +2,12 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/adanenov/novastore-shop
-  tag: "2db3546"
+  tag: "0edd71c"
   pullPolicy: Always
 
 app:
   name: "NovaStore E-Commerce"
-  version: "1.0.2db3546"
+  version: "1.0.0edd71c"
   faultRate: "0.0"
   faultLatencyMs: "0"
 
