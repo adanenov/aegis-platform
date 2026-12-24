@@ -245,10 +245,11 @@ resource "helm_release" "velero" {
         requests = { cpu = "50m", memory = "128Mi" }
         limits   = { memory = "384Mi" }
       }
+      # 384Mi не хватало: агент был убит (OOM) посреди восстановления базы
       nodeAgent = {
         resources = {
           requests = { cpu = "50m", memory = "128Mi" }
-          limits   = { memory = "384Mi" }
+          limits   = { memory = "1Gi" }
         }
       }
     })

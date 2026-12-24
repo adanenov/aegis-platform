@@ -46,7 +46,7 @@
 ## 3. Подтверждённые замеры (для 3-й главы и презентации)
 
 - **IaC с нуля (`make infra-up`):** 493 сек (~8.2 мин), повторно 106 сек.
-- **CI/CD Lead Time (GitHub Actions + Trivy + GHCR + GitOps):** 89 сек.
-- **Canary Auto-Rollback (`make chaos-rollback`):** 45 сек, 85.27% запросов не пострадали.
-- **Отказ ноды (`make chaos-node`):** детекция 47 сек, полное автовосстановление 408 сек (с `tolerationSeconds: 30` — ускоренный failover для stateless-подов).
-- **Disaster Recovery (`make restore`):** **RTO = 85 сек**, 100% сохранность данных PostgreSQL.
+- **CI/CD Lead Time (GitHub Actions + Trivy + GHCR + GitOps):** 2–2.5 мин, с canary-проверкой около 4–5 мин.
+- **Canary Auto-Rollback (`make chaos-rollback`):** 50 сек в среднем (48–51, 3 прогона), 81.5–82.3% запросов успешны.
+- **Отказ ноды с Traefik (`experiments/node-outage.py`):** сайт недоступен около 47 сек вместо ~6 мин после перехода на две копии Traefik.
+- **Disaster Recovery (`make restore`):** **RTO = 80–95 сек**, заказы восстановлены полностью. Один прогон из трёх сорвался из-за нехватки памяти агента Velero, подробности в отчёте.

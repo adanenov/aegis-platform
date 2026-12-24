@@ -94,6 +94,15 @@ while true; do
   esac
 done
 
+# A failed volume leaves PostgreSQL waiting forever, so stop right away with the reason
+FAILED_VOLUMES=$(kubectl -n velero get podvolumerestores -l velero.io/restore-name="${RESTORE_NAME}" \
+  -o jsonpath='{range .items[?(@.status.phase=="Failed")]}{.spec.pod.name}/{.spec.volume}: {.status.message}{"\n"}{end}')
+if [ -n "${FAILED_VOLUMES}" ]; then
+  echo "ERROR: Velero did not restore these volumes:"
+  echo "${FAILED_VOLUMES}"
+  exit 1
+fi
+
 # 5. Wait for PostgreSQL and novastore-shop pods to become Ready
 echo "==> [DR] Waiting for NovaStore PostgreSQL and web pods to be Ready..."
 kubectl -n shop wait --for=condition=ready pod -l app=shop-postgres --timeout=180s

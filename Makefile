@@ -1,4 +1,4 @@
-.PHONY: help check-tools app-venv app-lint app-test shop-test app-up app-down infra-up infra-status infra-down gitops-bootstrap app-status shop-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
+.PHONY: help check-tools app-venv app-lint app-test shop-test app-up app-down infra-up infra-status infra-down ingress-ha gitops-bootstrap app-status shop-status obs-apply backup restore backups-list load-test chaos-node chaos-rollback portal-urls
 
 REQUIRED_TOOLS := docker git python3 kubectl helm k3d tofu trivy k6 gh
 CLUSTER_NAME   := aegis
@@ -42,6 +42,8 @@ infra-up: ## Поднять всю инфраструктуру с нуля (k3d
 	docker network inspect $(DOCKER_NET) >/dev/null 2>&1 || docker network create $(DOCKER_NET); \
 	echo "==> [2/3] k3d cluster $(CLUSTER_NAME) (1 server + 2 agents)..."; \
 	k3d cluster list | grep -q "^$(CLUSTER_NAME) " || k3d cluster create --config infra/k3d-cluster.yaml; \
+	for i in $$(seq 60); do kubectl get crd helmchartconfigs.helm.cattle.io >/dev/null 2>&1 && break; sleep 2; done; \
+	kubectl apply -f infra/traefik-ha.yaml; \
 	echo "==> [3/3] OpenTofu init & apply..."; \
 	cd infra && tofu init -upgrade && tofu apply -auto-approve; \
 	END_TS=$$(date +%s); \
@@ -50,6 +52,10 @@ infra-up: ## Поднять всю инфраструктуру с нуля (k3d
 	echo " Aegis Platform поднята за $$((END_TS - START_TS)) сек."; \
 	echo "=============================================="; \
 	tofu output -raw access_instructions
+
+ingress-ha: ## Две копии Traefik на разных нодах (сайты переживают отказ ноды)
+	@for i in $$(seq 60); do kubectl get crd helmchartconfigs.helm.cattle.io >/dev/null 2>&1 && break; sleep 2; done
+	kubectl apply -f infra/traefik-ha.yaml
 
 infra-status: ## Показать статус нод кластера и платформенных подов
 	@echo "=== Nodes ==="
