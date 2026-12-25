@@ -16,7 +16,9 @@ spec:
     # Расписание бэкапов Velero читает только из своего namespace
     - server: https://kubernetes.default.svc
       namespace: velero
-  clusterResourceWhitelist: []
+  # Namespace создаёт сам ArgoCD по настройкам ниже, в шаблоне его нет
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
   # Ровно то, что создаёт шаблон
   namespaceResourceWhitelist:
     - { group: "", kind: LimitRange }

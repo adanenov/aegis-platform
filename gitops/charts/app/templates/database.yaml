@@ -177,7 +177,8 @@ spec:
               value: /var/lib/postgresql/data/pgdata
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "app", "-d", "app"]
+              # По TCP: при первом запуске временный сервер отвечает только через сокет, и база казалась бы готовой
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "app"]
             periodSeconds: 5
           resources:
             requests:
