@@ -1,0 +1,102 @@
+# Приложения клиентов. Папка apps/<имя>/ в репозитории aegis-apps = одно приложение в namespace app-<имя>.
+# Репозиторий задаёт только настройки шаблона gitops/charts/app, свои манифесты туда положить нельзя.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  description: Приложения клиентов из репозитория aegis-apps
+  sourceRepos:
+    - https://github.com/adanenov/aegis-platform.git
+    - https://github.com/adanenov/aegis-apps.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: app-*
+    # Расписание бэкапов Velero читает только из своего namespace
+    - server: https://kubernetes.default.svc
+      namespace: velero
+  clusterResourceWhitelist: []
+  # Ровно то, что создаёт шаблон
+  namespaceResourceWhitelist:
+    - { group: "", kind: LimitRange }
+    - { group: "", kind: PersistentVolumeClaim }
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: Service }
+    - { group: "", kind: ServiceAccount }
+    - { group: apps, kind: Deployment }
+    - { group: argoproj.io, kind: AnalysisTemplate }
+    - { group: argoproj.io, kind: Rollout }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: batch, kind: Job }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }
+    - { group: velero.io, kind: Schedule }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    # Генератор по папкам не читает сами файлы, поэтому ошибка в одном не останавливает остальные
+    - git:
+        repoURL: https://github.com/adanenov/aegis-apps.git
+        revision: main
+        requeueAfterSeconds: 60
+        directories:
+          - path: apps/*
+  syncPolicy:
+    # Случайно удалённая папка не должна уносить с собой приложение и его базу
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: app-{{ .path.basename }}
+    spec:
+      project: tenants
+      sources:
+        - repoURL: https://github.com/adanenov/aegis-platform.git
+          targetRevision: main
+          path: gitops/charts/app
+          helm:
+            valueFiles:
+              - $values/{{ .path.path }}/values.yaml
+            # Имя берётся из папки, иначе файл мог бы занять адрес чужого приложения
+            parameters:
+              - name: name
+                value: "{{ .path.basename }}"
+                forceString: true
+        - repoURL: https://github.com/adanenov/aegis-apps.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: app-{{ .path.basename }}
+      # Число реплик меняет HPA, поэтому ArgoCD не должен возвращать его к значению из git
+      ignoreDifferences:
+        - group: argoproj.io
+          kind: Rollout
+          jsonPointers:
+            - /spec/replicas
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: restricted
+        syncOptions:
+          - CreateNamespace=true
+          - RespectIgnoreDifferences=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

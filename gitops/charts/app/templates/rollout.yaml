@@ -1,0 +1,126 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: web
+  labels:
+    app: web
+    {{- include "app.labels" . | nindent 4 }}
+  annotations:
+    # ArgoCD сначала дождётся базы, потом запустит приложение
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  # Версия, которая не запустилась за это время, откатывается
+  progressDeadlineSeconds: 180
+  progressDeadlineAbort: true
+  selector:
+    matchLabels:
+      app: web
+  strategy:
+    canary:
+      # Rollouts сам направляет этот Service только на поды новой версии
+      canaryService: web-canary
+      steps:
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: canary-check
+  template:
+    metadata:
+      labels:
+        app: web
+        {{- include "app.labels" . | nindent 8 }}
+      annotations:
+        backup.velero.io/backup-volumes-excludes: tmp
+    spec:
+      automountServiceAccountToken: false
+      # Иначе Kubernetes добавит переменные вида POSTGRES_PORT=tcp://..., которые ломают чужие приложения
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.runAsUser }}
+        runAsGroup: {{ .Values.runAsUser }}
+        fsGroup: {{ .Values.runAsUser }}
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: web
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: web
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: {{ .Values.readOnlyRootFilesystem }}
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          {{- if or .Values.env .Values.database.enabled }}
+          env:
+            {{- if .Values.database.enabled }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database
+                  key: DATABASE_URL
+            {{- end }}
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
+          # Traefik узнаёт об остановке пода с задержкой. Паузу делает сам Kubernetes: в образе может не быть sleep
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          # Только порт: сбой базы не должен вызывать перезапуск приложения
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.healthPath | quote }}
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

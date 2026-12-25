@@ -74,11 +74,12 @@ secrets: ## Создать недостающие пароли (существу
 	bash scripts/secrets.sh infra
 	bash scripts/secrets.sh db
 
-gitops-bootstrap: ## Подключить Aegis Portal и клиентский магазин NovaStore в ArgoCD
+gitops-bootstrap: ## Подключить в ArgoCD портал, магазин и приложения клиентов из aegis-apps
 	bash scripts/secrets.sh db
 	kubectl apply -f gitops/argocd-app.yaml
 	kubectl apply -f gitops/argocd-shop.yaml
-	@echo "ArgoCD Applications 'aegis-app' и 'novastore-shop' применены!"
+	kubectl apply -f gitops/tenants.yaml
+	@echo "Портал, магазин и репозиторий aegis-apps подключены к ArgoCD"
 
 app-status: ## Показать статус Aegis Portal и NovaStore в кластере
 	@echo "=== ArgoCD Applications ==="
@@ -95,6 +96,7 @@ shop-status: ## Показать статус только клиентског�
 
 obs-apply: ## Применить алерты Prometheus, дашборд Grafana и расписание бэкапов Velero
 	kubectl apply -f monitoring/prometheus-rules.yaml
+	kubectl apply -f monitoring/traefik-podmonitor.yaml
 	kubectl apply -f monitoring/grafana-dashboard-cm.yaml
 	kubectl apply -f dr/backup-schedule.yaml
 	@echo "Observability и DR-расписание применены!"

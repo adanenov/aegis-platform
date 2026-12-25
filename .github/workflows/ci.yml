@@ -38,12 +38,20 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@v4
 
-      - name: Lint and render Helm charts (aegis-app & novastore)
+      - name: Lint and render Helm charts
         run: |
-          helm lint gitops/charts/aegis-app
-          helm template aegis-app gitops/charts/aegis-app >/dev/null
-          helm lint gitops/charts/novastore
-          helm template novastore gitops/charts/novastore >/dev/null
+          mkdir -p rendered
+          for chart in aegis-app novastore; do
+            helm lint "gitops/charts/${chart}"
+            helm template "${chart}" "gitops/charts/${chart}" >"rendered/${chart}.yaml"
+          done
+          for example in example minimal; do
+            helm lint gitops/charts/app -f "gitops/charts/app/ci/${example}.yaml"
+            helm template "${example}" gitops/charts/app -n "app-${example}" \
+              -f "gitops/charts/app/ci/${example}.yaml" >"rendered/app-${example}.yaml"
+          done
+          # Trivy не знает тип Rollout и молча его пропускает, поэтому для скана это Deployment
+          sed -i -z 's|argoproj.io/v1alpha1\nkind: Rollout|apps/v1\nkind: Deployment|g' rendered/*.yaml
 
       - name: Trivy Secret & IaC Misconfiguration Scan
         uses: aquasecurity/trivy-action@v0.36.0

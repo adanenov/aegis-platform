@@ -1,0 +1,60 @@
+# Приложение не обязано отдавать метрики: проверка сама шлёт запросы новой версии и считает ошибки
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-check
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  metrics:
+    - name: canary-errors
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 150
+            template:
+              metadata:
+                labels:
+                  app: canary-check
+                  velero.io/exclude-from-backup: "true"
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                enableServiceLinks: false
+                securityContext:
+                  {{- include "app.toolPodSecurity" . | nindent 18 }}
+                containers:
+                  - name: check
+                    image: {{ include "app.toolImage" . }}
+                    securityContext:
+                      {{- include "app.restricted" . | nindent 22 }}
+                    env:
+                      - name: TARGET_PATH
+                        value: {{ .Values.trafficPath | quote }}
+                    command:
+                      - python
+                      - -c
+                      - |
+                        import http.client, os, sys, time
+
+                        # 300 запросов за минуту; больше 5% ответов 5xx или обрывов = откат
+                        REQUESTS, MAX_ERRORS, TIME_LIMIT = 300, 15, 90
+                        started = time.monotonic()
+                        total = errors = 0
+                        while total < REQUESTS and time.monotonic() - started < TIME_LIMIT:
+                            total += 1
+                            try:
+                                conn = http.client.HTTPConnection("web-canary", 80, timeout=3)
+                                conn.request("GET", os.environ["TARGET_PATH"])
+                                errors += conn.getresponse().status >= 500
+                                conn.close()
+                            except (OSError, http.client.HTTPException):
+                                errors += 1
+                            if errors > MAX_ERRORS:
+                                break
+                            time.sleep(0.2)
+                        print(f"requests={total} errors={errors}")
+                        sys.exit(errors > total * 0.05)
+                    resources:
+                      {{- include "app.toolResources" . | nindent 22 }}

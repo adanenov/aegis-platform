@@ -1,0 +1,11 @@
+# Пример для проверки шаблона в CI
+name: example
+image:
+  repository: ghcr.io/miniflux/miniflux
+  tag: "2.3.7"
+port: 8080
+healthPath: /healthcheck
+env:
+  RUN_MIGRATIONS: "1"
+database:
+  enabled: true

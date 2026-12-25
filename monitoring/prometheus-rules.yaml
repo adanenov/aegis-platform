@@ -87,3 +87,33 @@ spec:
           annotations:
             summary: "Backup status is unknown"
             description: "Prometheus receives no Velero backup metrics, so failed backups would go unnoticed."
+
+    # Приложения, подключённые через портал (namespace app-*). Своих метрик у них может не быть,
+    # поэтому ошибки и задержку считает Traefik
+    - name: apps.rules
+      rules:
+        - alert: AppHighErrorRate
+          expr: |
+            sum by (app) (label_replace(
+              rate(traefik_service_requests_total{service=~"app-.+-web-http@kubernetes", code=~"5.."}[1m]),
+              "app", "$1", "service", "app-(.+)-web-http@kubernetes"))
+            /
+            sum by (app) (label_replace(
+              rate(traefik_service_requests_total{service=~"app-.+-web-http@kubernetes"}[1m]),
+              "app", "$1", "service", "app-(.+)-web-http@kubernetes"))
+            > 0.05
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: "High HTTP 5xx error rate on {{ $labels.app }}"
+            description: "{{ $labels.app }} answers {{ $value | humanizePercentage }} of requests with 5xx (> 5%) over the last 1m."
+
+        - alert: AppReplicasDegraded
+          expr: sum by (namespace) (kube_pod_status_ready{namespace=~"app-.+", pod=~"web-.+", condition="true"}) < 2
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }} has fewer than 2 ready replicas"
+            description: "Only {{ $value }} ready replicas in namespace {{ $labels.namespace }}."

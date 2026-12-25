@@ -1,0 +1,12 @@
+# Что можно указать для приложения. Поля name, image.repository, image.tag и port обязательны,
+# допустимые значения описаны в values.schema.json.
+healthPath: /
+# Сюда идут проверочные запросы к новой версии перед выкладкой
+trafficPath: /
+runAsUser: 10001
+# false нужен только приложениям, которые пишут на диск вне /tmp
+readOnlyRootFilesystem: true
+# Не для секретов: значения лежат в git открытым текстом
+env: {}
+database:
+  enabled: false
